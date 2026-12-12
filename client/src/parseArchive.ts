@@ -420,7 +420,10 @@ export async function parseArchive(
   // walls, and friend-on-friend activity named in titles). Responses TO my
   // content are also collected as events so they can be attributed to my
   // own posts afterwards (post analysis).
-  const responseEvents: { name: string; ms: number; kind: "comment" | "like" }[] = [];
+  const responseEvents: { name: string; ms: number; kind: "comment" | "like"; postId: string }[] = [];
+  const commentersByPost = new Map<string, Set<string>>();
+  const postIdOf = (rec: Record<string, unknown> | null) =>
+    rec ? str(rec["post_id"] ?? rec["postId"]).trim() : "";
   for (const file of activityFiles) {
     onProgress("正在讀取留言與心情紀錄…");
     let root: unknown = null;
@@ -459,7 +462,13 @@ export async function parseArchive(
             agg.addEdge(author, target, 1);
           } else if (!target || target === ownerName || ON_YOUR_POST.test(title) || title === "") {
             agg.add(author, ms, "comments");
-            responseEvents.push({ name: author, ms, kind: "comment" });
+            const postId = postIdOf(comment) || postIdOf(entry);
+            responseEvents.push({ name: author, ms, kind: "comment", postId });
+            if (postId) {
+              const set = commentersByPost.get(postId) ?? new Set<string>();
+              set.add(author);
+              commentersByPost.set(postId, set);
+            }
           }
           continue;
         }
@@ -478,19 +487,34 @@ export async function parseArchive(
             agg.addEdge(actor, target, 1);
           } else if (!target || target === ownerName || ON_YOUR_POST.test(title) || title === "") {
             agg.add(actor, topTs, "likes");
-            responseEvents.push({ name: actor, ms: topTs, kind: "like" });
+            responseEvents.push({
+              name: actor,
+              ms: topTs,
+              kind: "like",
+              postId: postIdOf(reaction) || postIdOf(entry),
+            });
           }
         }
       }
     }
   }
 
-  // Pass 4: my own posts (text + time), then attribute each received
-  // response event to the most recent post at or before it (within 45
-  // days). The archive does not record which post a comment/reaction
-  // belongs to, so this time-proximity attribution is an estimate —
-  // the UI labels it as such in real mode.
+  // Same-post commenters are an estimated link, not official mutual friends.
+  // Only records that carry post_id are linked; missing ids stay unlinked.
+  for (const names of commentersByPost.values()) {
+    const list = [...names].slice(0, 40);
+    for (let i = 0; i < list.length; i++) {
+      for (let j = i + 1; j < list.length; j++) {
+        agg.addEdge(list[i] ?? "", list[j] ?? "", 1);
+      }
+    }
+  }
+
+  // Pass 4: my own posts (text + time). A response with post_id is attached
+  // to that post. Otherwise it is attributed to the most recent post at or
+  // before it (within 45 days); that time match is an estimate.
   const ownPosts: ParsedPost[] = [];
+  const postsById = new Map<string, ParsedPost>();
   for (const file of postFiles) {
     let root: unknown = null;
     try {
@@ -518,7 +542,10 @@ export async function parseArchive(
       }
       text = fixName(text).slice(0, 10000);
       if (!text) continue;
-      ownPosts.push({ ts: tsSec * 1000, text, responders: [] });
+      const post: ParsedPost = { ts: tsSec * 1000, text, responders: [] };
+      ownPosts.push(post);
+      const postId = postIdOf(entry);
+      if (postId) postsById.set(postId, post);
       // Friends tagged in my post: an extractable per-friend signal the
       // archive carries on the post entry itself.
       for (const tagRaw of asArray(entry["tags"])) {
@@ -534,6 +561,13 @@ export async function parseArchive(
   const WINDOW_MS = 45 * 24 * 3600 * 1000;
   let postPtr = -1;
   for (const ev of responseEvents) {
+    if (ev.postId) {
+      const linked = postsById.get(ev.postId);
+      if (linked && linked.responders.length < 400) {
+        linked.responders.push({ name: ev.name, kind: ev.kind });
+      }
+      continue;
+    }
     while (
       postPtr + 1 < ownPosts.length &&
       (ownPosts[postPtr + 1]?.ts ?? Infinity) <= ev.ms
