@@ -4424,40 +4424,79 @@ function GraphCanvas({
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.textAlign = "center";
       ctx.textBaseline = "top";
+      const pills: {
+        x: number;
+        y: number;
+        w: number;
+        label: string;
+        color: string;
+        active: boolean;
+      }[] = [];
+      ctx.font = "700 12px 'Noto Sans TC', system-ui, sans-serif";
       for (const ter of territories) {
         if (!inRect(ter.x, ter.y, ter.r, rect)) continue;
         const sr = ter.r * t.scale;
         const active =
           selCommunity === ter.index || hoveredCircle === ter.index;
         if (sr < 42 && !active) continue;
-        const sx = ter.x * t.scale + t.tx;
-        const sy = (ter.y - ter.r) * t.scale + t.ty + 8;
         const joined = joinedCounts.get(ter.index) ?? 0;
-        // Just the name and the headcount: how many of the circle's
-        // members had become friends by this month (accumulates with
-        // the timeline, reaches the full size at the latest month).
-        // The user asked for the trailing-year active count to be
-        // dropped from the pill — activity still reads from the
-        // nodes' size/opacity.
         const label = `${communityLabelOf(ter.index)} · ${joined} 人`;
+        const w = ctx.measureText(label).width + 16;
+        pills.push({
+          x: ter.x * t.scale + t.tx - w / 2,
+          y: (ter.y - ter.r) * t.scale + t.ty + 8,
+          w,
+          label,
+          color: communityColor(ter.index),
+          active,
+        });
+      }
+      // Nudge overlapping pills so neighboring circles don't stack their
+      // names on a phone-width canvas.
+      const gap = 4;
+      const h = 20;
+      for (let pass = 0; pass < 8; pass++) {
+        let moved = false;
+        for (let i = 0; i < pills.length; i++) {
+          for (let j = i + 1; j < pills.length; j++) {
+            const a = pills[i];
+            const b = pills[j];
+            if (
+              a.x + a.w + gap <= b.x ||
+              b.x + b.w + gap <= a.x ||
+              a.y + h + gap <= b.y ||
+              b.y + h + gap <= a.y
+            ) {
+              continue;
+            }
+            const lower = a.y > b.y || (a.y === b.y && a.x > b.x) ? a : b;
+            const upper = lower === a ? b : a;
+            lower.y = upper.y + h + gap;
+            moved = true;
+          }
+        }
+        if (!moved) break;
+      }
+      for (const pill of pills) {
         ctx.save();
         ctx.font = "700 12px 'Noto Sans TC', system-ui, sans-serif";
-        const tw = ctx.measureText(label).width;
         ctx.beginPath();
-        ctx.roundRect(sx - tw / 2 - 8, sy, tw + 16, 20, 10);
-        ctx.fillStyle = "rgba(255,255,255,0.88)";
+        ctx.roundRect(pill.x, pill.y, pill.w, h, 10);
+        ctx.fillStyle = "rgba(255,255,255,0.92)";
         ctx.fill();
-        ctx.strokeStyle = communityColor(ter.index);
-        ctx.globalAlpha = active ? 0.9 : 0.5;
+        ctx.strokeStyle = pill.color;
+        ctx.globalAlpha = pill.active ? 0.9 : 0.55;
         ctx.lineWidth = 1.2;
         ctx.stroke();
         ctx.globalAlpha = 1;
         ctx.fillStyle = "#39415a";
+        ctx.textAlign = "center";
         ctx.textBaseline = "middle";
-        ctx.fillText(label, sx, sy + 10.5);
+        ctx.fillText(pill.label, pill.x + pill.w / 2, pill.y + h / 2 + 0.5);
         ctx.restore();
-        ctx.textBaseline = "top";
       }
+      ctx.textAlign = "center";
+      ctx.textBaseline = "top";
       for (const n of nodes) {
         if (!inRect(n.x, n.y, n.r + 4, rect)) continue;
         const isSel = selected === n.name;
