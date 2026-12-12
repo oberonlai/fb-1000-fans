@@ -1941,13 +1941,13 @@ export function App() {
   const from = Math.max(monthBounds.min ?? to, to - 11);
   const selectedFriend = data.friends.find((f) => f.name === selected) ?? null;
   const selectedScore = scored.find((f) => f.name === selected) ?? null;
-  // Friend detail: a tooltip anchored beside the tapped node in the two
-  // canvas views; a bottom/right card everywhere else (and while playing,
-  // when the anchor would go stale).
+  // Friend detail: a tooltip beside the tapped node in the two canvas
+  // views; inline under the row on 好友; a full-screen modal on 小圈圈;
+  // a bottom/right card everywhere else.
   const detailAsTooltip =
     (view === "graph" || view === "bubbles") && anchor !== null && !playing;
-  // The 好友 tab shows the detail inline under the tapped row instead.
   const detailInline = view === "rank";
+  const detailModal = view === "circles";
   const detailProps =
     selectedFriend && selectedScore
       ? {
@@ -2297,7 +2297,7 @@ export function App() {
             onSelect={setSelected}
             renderDetail={(name) =>
               detailProps && detailProps.name === name ? (
-                <FriendDetail variant="inline" {...detailProps} />
+                <FriendDetail variant="inline" hideClose {...detailProps} />
               ) : null
             }
           />
@@ -2342,7 +2342,7 @@ export function App() {
           </p>
         )}
 
-        {!isEmpty && !detailInline && selectedFriend && selectedScore && detailProps && (
+        {!isEmpty && !detailInline && !detailModal && selectedFriend && selectedScore && detailProps && (
           <>
             {detailAsTooltip && anchor ? (
               <DetailTooltip anchor={anchor}>
@@ -2354,6 +2354,11 @@ export function App() {
               </div>
             )}
           </>
+        )}
+        {!isEmpty && detailModal && detailProps && (
+          <FriendDetailModal onClose={() => setSelected(null)}>
+            <FriendDetail variant="inline" {...detailProps} />
+          </FriendDetailModal>
         )}
       </div>
 
@@ -6015,6 +6020,61 @@ function PostModal({
   );
 }
 
+function FriendDetailModal({
+  children,
+  onClose,
+}: {
+  children: ReactNode;
+  onClose: () => void;
+}) {
+  const closeRef = useRef<HTMLButtonElement | null>(null);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onCloseRef.current();
+    };
+    window.addEventListener("keydown", onKey);
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    closeRef.current?.focus();
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      document.body.style.overflow = prevOverflow;
+    };
+  }, []);
+  return createPortal(
+    <div
+      className="anim-fade fixed inset-0 z-50 flex items-stretch justify-center bg-[#050505]/45 p-2 backdrop-blur-[2px] sm:p-6"
+      onClick={onClose}
+    >
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label="朋友明細"
+        className="anim-rise flex h-full w-full max-w-lg flex-col overflow-hidden rounded-[var(--radius)] border border-[var(--border)] bg-white text-[var(--text)] shadow-2xl"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="flex shrink-0 items-center justify-end border-b border-[var(--border)] px-3 py-2">
+          <button
+            ref={closeRef}
+            type="button"
+            aria-label="關閉朋友明細"
+            className="btn-icon h-9 w-9"
+            onClick={onClose}
+          >
+            <CloseIcon />
+          </button>
+        </div>
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+          {children}
+        </div>
+      </div>
+    </div>,
+    document.body,
+  );
+}
+
 /* ---------------- Circles （小圈圈 page) ---------------- */
 
 interface GroupMember {
@@ -7810,8 +7870,10 @@ function FriendDetail({
   onSelect,
   onClose,
   variant = "card",
+  hideClose = false,
 }: {
   variant?: "card" | "tooltip" | "inline";
+  hideClose?: boolean;
   name: string;
   months: FriendMonth[];
   profileUrl: string | null;
@@ -7961,14 +8023,16 @@ function FriendDetail({
             ) : null}
           </div>
         </div>
-        <button
-          type="button"
-          aria-label="關閉朋友明細"
-          className="btn-icon"
-          onClick={onClose}
-        >
-          <CloseIcon />
-        </button>
+        {!hideClose && (
+          <button
+            type="button"
+            aria-label="關閉朋友明細"
+            className="btn-icon"
+            onClick={onClose}
+          >
+            <CloseIcon />
+          </button>
+        )}
       </div>
 
       <div className="mt-4 space-y-2.5">
