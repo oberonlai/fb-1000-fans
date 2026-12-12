@@ -8371,8 +8371,7 @@ function FriendDetail({
   const linked = edges
     .filter((e) => e.a === name || e.b === name)
     .map((e) => ({ other: e.a === name ? e.b : e.a, weight: e.weight }))
-    .sort((x, y) => y.weight - x.weight)
-    .slice(0, 12);
+    .sort((x, y) => y.weight - x.weight || x.other.localeCompare(y.other, "zh-Hant"));
   const rows: { label: string; value: number; weight: number }[] = [
     { label: "留言", value: scored.comments, weight: weights.comments },
     { label: "訊息（他→我）", value: scored.msgReceived, weight: weights.messages },
@@ -8541,9 +8540,10 @@ function FriendDetail({
 
       {variant !== "tooltip" && linked.length > 0 && (
         <>
-          <h3 className="mt-5 text-sm font-bold">
-            共同朋友{mutualCount > linked.length ? `（共 ${mutualCount} 位）` : ""}
-          </h3>
+          <h3 className="mt-5 text-sm font-bold">共同朋友（{linked.length} 位）</h3>
+          <p className="mt-1 text-xs leading-relaxed text-[var(--dim)]">
+            近一個月和這位留在同一篇貼文的人，不是 Facebook 官方共同朋友。旁邊的數字是一起出現的貼文數。
+          </p>
           <div className="mt-2 flex flex-wrap gap-2">
             {linked.map((l) => (
               <button
