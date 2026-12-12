@@ -2004,7 +2004,7 @@ export function App() {
       <header className="z-20 shrink-0 border-b border-[var(--border)] bg-white/95 px-3 pb-2.5 pt-2.5 backdrop-blur sm:px-5">
         <div className="mx-auto flex w-full max-w-6xl min-w-0 items-center gap-2.5">
           <span className="min-w-0 truncate font-display text-base font-bold tracking-wide sm:text-lg">
-            {data.ownerName ?? (mode === "real" ? "我的資料" : "我")}
+            FB1000
           </span>
           {mode === "demo" && (
             <span className="shrink-0 rounded-full bg-[var(--gold)] px-2 py-0.5 text-[11px] font-bold leading-4 text-[#23180a]">
