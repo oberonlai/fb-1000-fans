@@ -2030,11 +2030,6 @@ export function App() {
           <span className="logo-wordmark min-w-0 truncate text-[22px] sm:text-[26px]">
             Friends-1000
           </span>
-          <span className="hidden shrink-0 text-xs tabular-nums text-[var(--dim)] lg:inline">
-            {isEmpty
-              ? "暫無資料"
-              : `圖顯示 ${chartFriends.length.toLocaleString()} / ${data.friends.length.toLocaleString()} 人`}
-          </span>
           <div
             className="seg order-last grid w-full grid-cols-5 lg:order-none lg:inline-flex lg:w-auto"
             role="tablist"
