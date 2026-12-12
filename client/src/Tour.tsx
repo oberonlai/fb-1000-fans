@@ -14,7 +14,7 @@ export const TOUR_STEPS = [
     id: "import",
     target: "quick",
     title: "匯入自己的 Facebook 資料",
-    body: "不必乾等官方匯出。可把 README 裡的提示詞連同本站網址交給已連接 Facebook 的助理，請它只讀你自己的資料、做成 ZIP；或打開「更多 → 快速匯入」用書籤先抓。ZIP 從「更多 → 匯入封存」進來。完整歷史到了再覆蓋。解析都在你的瀏覽器完成。",
+    body: "不必乾等官方匯出。打開「更多 → 快速匯入」，會跳出設定視窗。複製提示詞給已連接 Facebook 的 Muse，等它下載 ZIP，再選進來。完整歷史到了，用「匯入封存」覆蓋。解析都在你的瀏覽器完成。",
   },
   {
     id: "avatars",

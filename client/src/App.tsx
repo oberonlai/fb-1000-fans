@@ -14,8 +14,7 @@ import { SafeAreaTopScrim } from "./SafeAreaTopScrim";
 import { Tour, TOUR_STEPS, TOUR_STORAGE_KEY, type TourStepId } from "./Tour";
 import { api, type ApiResponse } from "./api";
 import { parseArchive, type ParsedDataset } from "./parseArchive";
-import { QUICK_BOOKMARKLET_HREF } from "./quickBookmarklet";
-import { parseQuickImport } from "./quickImport";
+import { MUSE_PROMPT } from "./musePrompt";
 import { createAvatar } from "@dicebear/core";
 import * as lorelei from "@dicebear/lorelei";
 import {
@@ -1888,8 +1887,8 @@ export function App() {
     } else {
       setPanelOpen(true);
       setShowImport(false);
-      setShowQuick(id === "import");
-      setShowAvatars(id === "avatars");
+      setShowQuick(false);
+      setShowAvatars(false);
       setShowWeights(id === "weights");
     }
   }, [tourOpen, tourStep]);
@@ -2033,15 +2032,42 @@ export function App() {
       {/* Fixed header: identity + view tabs; secondary controls live in
           the collapsible 更多 panel so nothing floats over the content. */}
       <header className="z-20 shrink-0 border-b border-[var(--border)] bg-white/95 px-3 pb-2.5 pt-2.5 backdrop-blur sm:px-5">
-        <div className="mx-auto flex w-full max-w-6xl min-w-0 items-center gap-2.5">
+        <div className="mx-auto flex w-full max-w-6xl min-w-0 flex-wrap items-center gap-x-2.5 gap-y-2">
           <span className="logo-wordmark min-w-0 truncate text-[22px] sm:text-[26px]">
             Friends-1000
           </span>
-          <span className="hidden shrink-0 text-xs tabular-nums text-[var(--dim)] sm:inline">
+          <span className="hidden shrink-0 text-xs tabular-nums text-[var(--dim)] lg:inline">
             {isEmpty
               ? "暫無資料"
               : `圖顯示 ${chartFriends.length.toLocaleString()} / ${data.friends.length.toLocaleString()} 人`}
           </span>
+          <div
+            className="seg order-last grid w-full grid-cols-5 lg:order-none lg:inline-flex lg:w-auto"
+            role="tablist"
+            aria-label="檢視方式"
+            data-tour="tabs"
+          >
+            {(
+              [
+                ["graph", "關係圖"],
+                ["bubbles", "親近好友"],
+                ["rank", "好友"],
+                ["circles", "小圈圈"],
+                ["posts", "貼文分析"],
+              ] as const
+            ).map(([key, label]) => (
+              <button
+                key={key}
+                type="button"
+                role="tab"
+                aria-selected={view === key}
+                className="seg-btn min-w-0 truncate px-1 py-1.5 text-[13px] lg:px-3.5 lg:text-sm"
+                onClick={() => setView(key)}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
           <button
             type="button"
             className="btn-ghost ml-auto shrink-0 px-3 py-1 text-sm"
@@ -2077,35 +2103,6 @@ export function App() {
             </svg>
           </button>
         </div>
-        <div className="mx-auto mt-2.5 w-full max-w-6xl">
-          <div
-            className="seg grid grid-cols-5 sm:inline-flex"
-            role="tablist"
-            aria-label="檢視方式"
-            data-tour="tabs"
-          >
-            {(
-              [
-                ["graph", "關係圖"],
-                ["bubbles", "親近好友"],
-                ["rank", "好友"],
-                ["circles", "小圈圈"],
-                ["posts", "貼文分析"],
-              ] as const
-            ).map(([key, label]) => (
-              <button
-                key={key}
-                type="button"
-                role="tab"
-                aria-selected={view === key}
-                className="seg-btn min-w-0 truncate px-1 py-1.5 text-[13px] sm:px-4 sm:text-sm"
-                onClick={() => setView(key)}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
-        </div>
         {panelOpen && (
           <div className="anim-fade mx-auto mt-2.5 flex w-full max-w-6xl flex-wrap items-center gap-2 border-t border-[var(--border)] pt-2.5">
             <ModeToggle
@@ -2128,7 +2125,11 @@ export function App() {
               className="btn-ghost px-3.5 py-1.5 text-sm"
               aria-expanded={showQuick}
               data-tour="quick"
-              onClick={() => setShowQuick((v) => !v)}
+              onClick={() => {
+                setShowImport(false);
+                setShowAvatars(false);
+                setShowQuick((v) => !v);
+              }}
             >
               快速匯入
             </button>
@@ -2137,7 +2138,11 @@ export function App() {
               className="btn-ghost px-3.5 py-1.5 text-sm"
               aria-expanded={showImport}
               data-tour="import"
-              onClick={() => setShowImport((v) => !v)}
+              onClick={() => {
+                setShowQuick(false);
+                setShowAvatars(false);
+                setShowImport((v) => !v);
+              }}
             >
               匯入封存
             </button>
@@ -2146,7 +2151,11 @@ export function App() {
               className="btn-ghost px-3.5 py-1.5 text-sm"
               aria-expanded={showAvatars}
               data-tour="avatars"
-              onClick={() => setShowAvatars((v) => !v)}
+              onClick={() => {
+                setShowQuick(false);
+                setShowImport(false);
+                setShowAvatars((v) => !v);
+              }}
             >
               朋友頭像
             </button>
@@ -2204,37 +2213,7 @@ export function App() {
             </div>
           </div>
         )}
-        {panelOpen && showQuick && (
-          <div className="anim-fade mx-auto mt-2.5 w-full max-w-6xl">
-            <div className="max-w-xl">
-              <QuickImportCard
-                hasData={realData?.hasData ?? false}
-                onImported={() => {
-                  invalidate();
-                  setMode("real");
-                  setShowQuick(false);
-                  setCursor(null);
-                  setSelected(null);
-                }}
-              />
-            </div>
-          </div>
-        )}
-        {panelOpen && showImport && (
-          <div className="anim-fade mx-auto mt-2.5 w-full max-w-6xl">
-            <div className="max-w-xl">
-              <ImportCard
-                onImported={() => {
-                  invalidate();
-                  setMode("real");
-                  setShowImport(false);
-                  setCursor(null);
-                  setSelected(null);
-                }}
-              />
-            </div>
-          </div>
-        )}
+
         {(pendingBackup || backupNote) && (
           <div className="anim-fade mx-auto mt-2.5 w-full max-w-6xl">
             <div className="max-w-xl rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface)] p-3.5 text-sm">
@@ -2271,26 +2250,50 @@ export function App() {
             </div>
           </div>
         )}
-        {panelOpen && showAvatars && (
-          <div className="anim-fade mx-auto mt-2.5 w-full max-w-6xl">
-            <div className="max-w-xl">
-              <AvatarImportCard
-                friends={data.friends.map((f) => ({
-                  name: f.name,
-                  profileUrl: f.profileUrl ?? null,
-                }))}
-                isDemo={mode === "demo"}
-                onImported={() =>
-                  queryClient.invalidateQueries({ queryKey: ["avatars"] })
-                }
-              />
-            </div>
-          </div>
-        )}
       </header>
+      {showQuick && (
+        <SettingsModal title="快速匯入" onClose={() => setShowQuick(false)}>
+          <QuickImportCard
+            hasData={realData?.hasData ?? false}
+            onImported={() => {
+              invalidate();
+              setMode("real");
+              setCursor(null);
+              setSelected(null);
+            }}
+          />
+        </SettingsModal>
+      )}
+      {showImport && (
+        <SettingsModal title="匯入封存" onClose={() => setShowImport(false)}>
+          <ImportCard
+            onImported={() => {
+              invalidate();
+              setMode("real");
+              setShowImport(false);
+              setCursor(null);
+              setSelected(null);
+            }}
+          />
+        </SettingsModal>
+      )}
+      {showAvatars && (
+        <SettingsModal title="朋友頭像" onClose={() => setShowAvatars(false)}>
+          <AvatarImportCard
+            friends={data.friends.map((f) => ({
+              name: f.name,
+              profileUrl: f.profileUrl ?? null,
+            }))}
+            isDemo={mode === "demo"}
+            onImported={() =>
+              queryClient.invalidateQueries({ queryKey: ["avatars"] })
+            }
+          />
+        </SettingsModal>
+      )}
       {mode === "real" && sourceQuery.data?.kind === "quick" && (
         <p className="shrink-0 border-b border-[var(--border)] bg-[#e7f3ff] px-3 py-2 text-center text-xs leading-relaxed text-[var(--text)] sm:text-sm">
-          近期預覽，不是完整歷史。次數只來自書籤抓到的畫面，可能遺漏或重複。官方匯出到了，用「更多 → 匯入封存」會取代這份預覽。
+          近期預覽，不是完整歷史。這是 Muse 下載的近期匯出，可能不完整。官方匯出到了，用「更多 → 匯入封存」會取代這份預覽。
         </p>
       )}
 
@@ -2950,6 +2953,55 @@ function AvatarImportCard({
   );
 }
 
+function SettingsModal({
+  title,
+  onClose,
+  children,
+}: {
+  title: string;
+  onClose: () => void;
+  children: ReactNode;
+}) {
+  const closeRef = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    closeRef.current?.focus();
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+  return createPortal(
+    <div
+      className="anim-fade fixed inset-0 z-50 flex items-end justify-center bg-[#050505]/45 p-2 backdrop-blur-[2px] sm:items-center sm:p-6"
+      onClick={onClose}
+    >
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label={title}
+        className="anim-rise flex max-h-full w-full max-w-xl flex-col overflow-hidden rounded-[var(--radius)] border border-[var(--border)] bg-white text-[var(--text)] shadow-2xl"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="flex shrink-0 items-center gap-3 border-b border-[var(--border)] px-4 py-3">
+          <h2 className="min-w-0 flex-1 font-display text-lg font-bold">{title}</h2>
+          <button
+            ref={closeRef}
+            type="button"
+            aria-label={`關閉${title}`}
+            className="btn-icon h-9 w-9"
+            onClick={onClose}
+          >
+            <CloseIcon />
+          </button>
+        </div>
+        <div className="min-h-0 flex-1 overflow-y-auto p-4">{children}</div>
+      </div>
+    </div>,
+    document.body,
+  );
+}
+
 function QuickImportCard({
   hasData,
   onImported,
@@ -2962,6 +3014,17 @@ function QuickImportCard({
   const [status, setStatus] = useState("");
   const [busy, setBusy] = useState(false);
   const [replaceOk, setReplaceOk] = useState(false);
+  const [copied, setCopied] = useState(false);
+
+  const copyPrompt = async () => {
+    try {
+      await navigator.clipboard.writeText(MUSE_PROMPT);
+      setCopied(true);
+    } catch {
+      setCopied(false);
+      setError("無法複製。請選取下方提示詞，自行複製給 Muse。");
+    }
+  };
 
   const onFile = async (file: File) => {
     setError("");
@@ -2972,7 +3035,8 @@ function QuickImportCard({
     }
     setBusy(true);
     try {
-      const parsed = parseQuickImport(JSON.parse(await file.text()));
+      const parsed = await parseArchive([file], setStatus);
+      setStatus("解析完成，正在儲存…");
       await api.importDataset({
         ownerName: parsed.ownerName,
         friends: parsed.friends,
@@ -2981,33 +3045,17 @@ function QuickImportCard({
       });
       await api.setDatasetSource({
         kind: "quick",
-        scrapedAt: parsed.scrapedAt,
-        note: "近期預覽",
+        scrapedAt: Date.now(),
+        note: "Muse 近期匯出，不是完整歷史",
       });
-      let stored = 0;
-      const payload = parsed.avatars.flatMap((item) => {
-        const m = /^data:(image\/(?:jpeg|png|webp));base64,(.+)$/.exec(item.dataUrl);
-        if (!m || !m[1] || !m[2]) return [];
-        return [{
-          friendName: item.friendName,
-          mimeType: m[1] as "image/jpeg" | "image/png" | "image/webp",
-          dataBase64: m[2],
-        }];
-      });
-      for (let i = 0; i < payload.length; i += 40) {
-        const chunk = payload.slice(i, i + 40);
-        if (chunk.length === 0) continue;
-        const r = await api.importAvatars({ entries: chunk });
-        stored += r.stored;
-      }
       queryClient.invalidateQueries({ queryKey: ["dataset"] });
       queryClient.invalidateQueries({ queryKey: ["datasetSource"] });
-      queryClient.invalidateQueries({ queryKey: ["avatars"] });
       setStatus(
-        `已匯入近期預覽：${parsed.friends.length} 位朋友、${parsed.eventCount} 筆通知、${parsed.posts.length} 則貼文、${stored} 張頭像。這不是完整歷史。`,
+        `已匯入 Muse 近期匯出：${parsed.friends.length} 位朋友、${parsed.posts.length} 則貼文。這不是完整歷史。`,
       );
       onImported();
     } catch (e) {
+      setStatus("");
       setError(e instanceof Error ? e.message : String(e));
     } finally {
       setBusy(false);
@@ -3015,28 +3063,24 @@ function QuickImportCard({
   };
 
   return (
-    <section className="rounded-[var(--radius)] border border-[var(--border)] bg-white p-4">
-      <h3 className="font-display text-base font-bold">快速匯入近期資料</h3>
-      <p className="mt-1.5 text-sm leading-relaxed text-[var(--dim)]">
-        官方匯出還沒到時，先在你自己登入的 Facebook 抓畫面上的朋友、通知和貼文回應。只留在這台瀏覽器，不是完整歷史。Facebook 改版可能抓不到。
+    <section>
+      <p className="text-sm leading-relaxed text-[var(--dim)]">
+        官方匯出還沒到時，把提示詞交給已連接 Facebook 的 Muse，請它下載近期匯出檔。只讀你自己的資料，不要用瀏覽器翻頁抓。檔案只留在這台瀏覽器，不是完整歷史。
       </p>
       <ol className="mt-2 list-decimal space-y-1 pl-5 text-sm leading-relaxed text-[var(--dim)]">
-        <li>
-          用電腦瀏覽器，把這個連結拖到書籤列：
-          <a
-            ref={(el) => {
-              if (el) el.setAttribute("href", QUICK_BOOKMARKLET_HREF);
-            }}
-            onClick={(e) => e.preventDefault()}
-            title="拖到書籤列，不要直接點"
-            className="mx-1 inline-block rounded-md bg-[var(--accent)] px-3 py-1 text-xs font-medium text-[var(--on-accent)]"
-          >
-            Friends-1000 快速匯入
-          </a>
-        </li>
-        <li>打開朋友清單、通知、你的個人檔案，各按一次書籤裡的「抓這一頁」。</li>
-        <li>按「下載 JSON」，回到這裡選 quick-import.json。</li>
+        <li>按「複製提示詞」，貼給 Muse。</li>
+        <li>等 Muse 下載 facebook-quick-export.zip。</li>
+        <li>回到這個視窗，選那個 ZIP。</li>
       </ol>
+      <button type="button" className="btn-primary mt-3 px-4 py-1.5 text-sm" onClick={() => void copyPrompt()}>
+        {copied ? "已複製" : "複製提示詞給 Muse"}
+      </button>
+      <textarea
+        readOnly
+        value={MUSE_PROMPT}
+        aria-label="給 Muse 的提示詞"
+        className="mt-3 h-36 w-full resize-y rounded-md border border-[var(--border)] bg-[var(--surface)] p-3 text-xs leading-relaxed"
+      />
       {hasData && (
         <label className="mt-3 flex items-start gap-2 text-sm">
           <input
@@ -3047,13 +3091,13 @@ function QuickImportCard({
           <span>我知道這會取代目前的「我的資料」。之後用官方 ZIP 匯入，會再改成完整歷史。</span>
         </label>
       )}
-      <label className="mt-3 inline-block cursor-pointer rounded-md border border-[var(--border)] px-4 py-1.5 text-sm">
-        {busy ? "匯入中…" : "選擇 quick-import.json"}
+      <label className="btn-ghost mt-3 inline-flex cursor-pointer px-4 py-1.5 text-sm">
+        {busy ? "匯入中…" : "選擇 Muse 下載的 ZIP"}
         <input
           type="file"
-          accept=".json,application/json"
+          accept=".zip,application/zip"
           className="hidden"
-          aria-label="選擇快速匯入檔"
+          aria-label="選擇 Muse 下載的匯出檔"
           disabled={busy}
           onChange={(e) => {
             const f = e.target.files?.[0];
@@ -5254,7 +5298,7 @@ function NoDataState({
       title="暫無資料"
       hint={
         <>
-          不必先等官方匯出。用「快速匯入」書籤先抓近期朋友與互動；完整歷史等 ZIP 到了，再從「更多 → 匯入封存」補上。
+          不必先等官方匯出。打開「快速匯入」，把提示詞交給 Muse，再選它下載的 ZIP。完整歷史到了，再用「匯入封存」覆蓋。
         </>
       }
       action={
