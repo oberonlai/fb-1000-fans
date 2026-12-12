@@ -301,12 +301,30 @@ export async function parseArchive(
           ...asArray(root?.["friends_source_partial"]),
           ...asArray(root?.["interactions_source_aggregate"]),
         ];
+        const commentersByMetaPost = new Map<string, Set<string>>();
         for (const item of lists) {
           const rec = asRecord(item);
           if (!rec) continue;
-          const name = str(rec["name"]);
+          const name = fixName(str(rec["name"]));
           agg.ensureFriend(name);
           agg.setProfileUrl(name, profileUrlOf(rec));
+          for (const idRaw of asArray(rec["post_ids"])) {
+            const id = typeof idRaw === "number" ? String(idRaw) : str(idRaw).trim();
+            if (!id || !name) continue;
+            const set = commentersByMetaPost.get(id) ?? new Set<string>();
+            set.add(name);
+            commentersByMetaPost.set(id, set);
+          }
+        }
+        // Quick exports often keep the post link only in metadata, not on
+        // each comment. Same-post names are an estimate, not official mutuals.
+        for (const names of commentersByMetaPost.values()) {
+          const list = [...names].slice(0, 40);
+          for (let i = 0; i < list.length; i++) {
+            for (let j = i + 1; j < list.length; j++) {
+              agg.addEdge(list[i] ?? "", list[j] ?? "", 1);
+            }
+          }
         }
         stats.filesRead++;
       } catch { /* metadata is optional */ }
