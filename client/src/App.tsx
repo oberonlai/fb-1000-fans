@@ -1948,52 +1948,47 @@ export function App() {
     (view === "graph" || view === "bubbles") && anchor !== null && !playing;
   const detailInline = view === "rank";
   const detailModal = view === "circles";
-  const detailProps =
-    selectedFriend && selectedScore
-      ? {
-          name: selectedFriend.name,
-          months: selectedFriend.months,
-          profileUrl: selectedFriend.profileUrl ?? null,
-          friendSinceMs: selectedFriend.friendSinceMs ?? null,
-          maxIdx: monthBounds.max ?? to,
-          isDemo: mode === "demo",
-          weights,
-          scored: selectedScore,
-          rank: scored.findIndex((f) => f.name === selectedFriend.name) + 1,
-          edges: data.edges,
-          mutualCount:
-            network.neighbors.get(selectedFriend.name)?.size ?? 0,
-          community:
-            effectiveCommunity.communityOf.get(selectedFriend.name) ?? -1,
-          communityLabel: communityLabel(
-            effectiveCommunity.communityOf.get(selectedFriend.name) ?? -1,
-          ),
-          communitySize:
-            effectiveCommunity.sizes.get(
-              effectiveCommunity.communityOf.get(selectedFriend.name) ?? -1,
-            ) ?? 1,
-          membership: membershipOf(selectedFriend.name),
-          autoKeyValue: autoKey(
-            network.communityOf.get(selectedFriend.name) ?? -1,
-          ),
-          circleOptions: allCircleOptions,
-          keyLabel,
-          autoLabel: communityLabel(
-            network.communityOf.get(selectedFriend.name) ?? -1,
-          ),
-          onSetPrimary: (key: CircleKey | null) =>
-            handleSetPrimary(selectedFriend.name, key),
-          onAddSecondary: (key: CircleKey) =>
-            handleAddSecondary(selectedFriend.name, key),
-          onRemoveSecondary: (key: CircleKey) =>
-            handleRemoveSecondary(selectedFriend.name, key),
-          onSelect: setSelected,
-          onClose: () => {
-            setSelected(null);
-            setAnchor(null);
-          },
-        }
-      : null;
+  const detailFor = (name: string) => {
+    const friend = data.friends.find((f) => f.name === name) ?? null;
+    const score = scored.find((f) => f.name === name) ?? null;
+    if (!friend || !score) return null;
+    return {
+      name: friend.name,
+      months: friend.months,
+      profileUrl: friend.profileUrl ?? null,
+      friendSinceMs: friend.friendSinceMs ?? null,
+      maxIdx: monthBounds.max ?? to,
+      isDemo: mode === "demo",
+      weights,
+      scored: score,
+      rank: scored.findIndex((f) => f.name === friend.name) + 1,
+      edges: data.edges,
+      mutualCount: network.neighbors.get(friend.name)?.size ?? 0,
+      community: effectiveCommunity.communityOf.get(friend.name) ?? -1,
+      communityLabel: communityLabel(
+        effectiveCommunity.communityOf.get(friend.name) ?? -1,
+      ),
+      communitySize:
+        effectiveCommunity.sizes.get(
+          effectiveCommunity.communityOf.get(friend.name) ?? -1,
+        ) ?? 1,
+      membership: membershipOf(friend.name),
+      autoKeyValue: autoKey(network.communityOf.get(friend.name) ?? -1),
+      circleOptions: allCircleOptions,
+      keyLabel,
+      autoLabel: communityLabel(network.communityOf.get(friend.name) ?? -1),
+      onSetPrimary: (key: CircleKey | null) => handleSetPrimary(friend.name, key),
+      onAddSecondary: (key: CircleKey) => handleAddSecondary(friend.name, key),
+      onRemoveSecondary: (key: CircleKey) =>
+        handleRemoveSecondary(friend.name, key),
+      onSelect: setSelected,
+      onClose: () => {
+        setSelected(null);
+        setAnchor(null);
+      },
+    };
+  };
+  const detailProps = selected ? detailFor(selected) : null;
 
   return (
     <div className="flex h-dvh flex-col bg-[var(--bg)] text-[var(--text)]">
@@ -2297,7 +2292,7 @@ export function App() {
             onSelect={setSelected}
             renderDetail={(name) =>
               detailProps && detailProps.name === name ? (
-                <FriendDetail variant="inline" hideClose {...detailProps} />
+                <FriendDetail variant="inline" {...detailProps} />
               ) : null
             }
           />
@@ -2322,6 +2317,8 @@ export function App() {
             onRemoveSecondary={handleRemoveSecondary}
             onClearMembership={handleClearMembership}
             onSelectFriend={setSelected}
+            cursorIdx={to}
+            sinceIdxOf={sinceIdxOf}
           />
         )}
         {view === "posts" && (
@@ -2330,7 +2327,25 @@ export function App() {
             communityOf={effectiveCommunity.communityOf}
             labelOf={communityLabel}
             isDemo={mode === "demo"}
-            onSelectFriend={setSelected}
+            renderFriend={(name, open) => {
+              const props = detailFor(name);
+              if (!props) {
+                return (
+                  <p className="p-6 text-sm text-[var(--dim)]">
+                    找不到這位朋友的互動資料。
+                  </p>
+                );
+              }
+              return (
+                <FriendDetail
+                  variant="inline"
+                  {...props}
+                  onSelect={open}
+                  onClose={() => open("")}
+                  hideClose
+                />
+              );
+            }}
           />
         )}
           </>
@@ -2357,7 +2372,7 @@ export function App() {
         )}
         {!isEmpty && detailModal && detailProps && (
           <FriendDetailModal onClose={() => setSelected(null)}>
-            <FriendDetail variant="inline" {...detailProps} />
+            <FriendDetail variant="inline" {...detailProps} hideClose />
           </FriendDetailModal>
         )}
       </div>
@@ -5399,13 +5414,13 @@ function PostAnalysis({
   communityOf,
   labelOf,
   isDemo,
-  onSelectFriend,
+  renderFriend,
 }: {
   posts: PostView[];
   communityOf: Map<string, number>;
   labelOf: (c: number) => string;
   isDemo: boolean;
-  onSelectFriend: (name: string) => void;
+  renderFriend: (name: string, open: (name: string) => void) => ReactNode;
 }) {
   const [granularity, setGranularity] = useState<"year" | "month">("year");
   const [clusterSel, setClusterSel] = useState<number | null>(null);
@@ -5843,6 +5858,7 @@ function PostAnalysis({
       {/* Single-post response composition: a full-screen modal. */}
       {selectedPost && (
         <PostModal
+          key={selectedPost.post.id}
           date={fmtDate(selectedPost.post.ts)}
           text={selectedPost.post.text}
           topics={selectedPost.post.topics}
@@ -5852,10 +5868,7 @@ function PostAnalysis({
           communityOf={communityOf}
           labelOf={labelOf}
           onClose={() => setPostSel(null)}
-          onSelectFriend={(name) => {
-            setPostSel(null);
-            onSelectFriend(name);
-          }}
+          renderFriend={renderFriend}
         />
       )}
     </div>
@@ -5872,7 +5885,7 @@ function PostModal({
   communityOf,
   labelOf,
   onClose,
-  onSelectFriend,
+  renderFriend,
 }: {
   date: string;
   text: string;
@@ -5883,7 +5896,7 @@ function PostModal({
   communityOf: Map<string, number>;
   labelOf: (c: number) => string;
   onClose: () => void;
-  onSelectFriend: (name: string) => void;
+  renderFriend: (name: string, open: (name: string) => void) => ReactNode;
 }) {
   const closeRef = useRef<HTMLButtonElement | null>(null);
   const onCloseRef = useRef(onClose);
@@ -5901,13 +5914,23 @@ function PostModal({
       document.body.style.overflow = prevOverflow;
     };
   }, []);
-  const comments = responders.filter((r) => r.kind === "comment").length;
-  const sortedResponders = [...responders]
-    .sort(
-      (a, b) =>
-        (communityOf.get(a.name) ?? -1) - (communityOf.get(b.name) ?? -1),
-    )
-    .slice(0, 80);
+  const [tab, setTab] = useState<"comment" | "like">(
+    responders.some((r) => r.kind === "comment") ? "comment" : "like",
+  );
+  const [picked, setPicked] = useState<string | null>(null);
+  const comments = responders.filter((r) => r.kind === "comment");
+  const likes = responders.filter((r) => r.kind === "like");
+  const active = tab === "comment" ? comments : likes;
+  const seen = new Set<string>();
+  const people = active.filter((r) => {
+    if (seen.has(r.name)) return false;
+    seen.add(r.name);
+    return true;
+  });
+  people.sort(
+    (a, b) => (communityOf.get(a.name) ?? -1) - (communityOf.get(b.name) ?? -1),
+  );
+  const shown = people.slice(0, 200);
   return createPortal(
     <div
       className="anim-fade fixed inset-0 z-50 flex items-stretch justify-center bg-[#050505]/45 p-2 backdrop-blur-[2px] sm:p-6"
@@ -5924,7 +5947,7 @@ function PostModal({
           <div className="min-w-0 flex-1">
             <h2 className="font-display text-lg font-bold">貼文明細</h2>
             <p className="text-xs tabular-nums text-[var(--dim)]">
-              {date}・總回應 {total.toLocaleString()}・留言 {comments.toLocaleString()}
+              {date}・總回應 {total.toLocaleString()}・留言 {comments.length.toLocaleString()}・讚 {likes.length.toLocaleString()}
             </p>
           </div>
           <button
@@ -5986,33 +6009,61 @@ function PostModal({
               ))}
           </div>
 
-          <h3 className="mt-6 text-sm font-bold">
-            回應者
-            <span className="ml-1.5 font-normal tabular-nums text-[var(--dim)]">
-              {responders.length.toLocaleString()} 位
-            </span>
-          </h3>
-          <div className="mt-2 flex flex-wrap gap-1.5">
-            {sortedResponders.map((r, i) => (
-              <button
-                key={`${r.name}-${i}`}
-                type="button"
-                className="btn-ghost max-w-full py-1 pl-1.5 pr-3 text-sm font-normal"
-                onClick={() => onSelectFriend(r.name)}
-              >
-                <Avatar name={r.name} size={20} />
-                <span className="truncate">{r.name}</span>
-                <span className="shrink-0 text-xs text-[var(--dim)]">
-                  {r.kind === "comment" ? "留言" : "讚"}
-                </span>
-              </button>
-            ))}
-            {responders.length > 80 && (
-              <span className="self-center text-xs text-[var(--dim)]">
-                只顯示前 80 位（共 {responders.length} 位）
-              </span>
-            )}
+          <div className="seg mt-6" role="tablist" aria-label="回應者">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={tab === "comment"}
+              className="seg-btn flex-1 px-3 py-1.5 text-sm"
+              onClick={() => setTab("comment")}
+            >
+              留言 {comments.length.toLocaleString()}
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={tab === "like"}
+              className="seg-btn flex-1 px-3 py-1.5 text-sm"
+              onClick={() => setTab("like")}
+            >
+              讚 {likes.length.toLocaleString()}
+            </button>
           </div>
+          <p className="mt-2 text-xs tabular-nums text-[var(--dim)]">
+            {people.length.toLocaleString()} 位
+            {active.length !== people.length
+              ? `・${active.length.toLocaleString()} 則`
+              : ""}
+          </p>
+          {shown.length === 0 ? (
+            <p className="mt-3 text-sm text-[var(--dim)]">
+              {tab === "comment" ? "這則貼文沒有留言。" : "這則貼文沒有讚。"}
+            </p>
+          ) : (
+            <div className="mt-2 flex flex-wrap gap-1.5">
+              {shown.map((r) => (
+                <button
+                  key={r.name}
+                  type="button"
+                  className="btn-ghost max-w-full py-1 pl-1.5 pr-3 text-sm font-normal"
+                  onClick={() => setPicked(r.name)}
+                >
+                  <Avatar name={r.name} size={20} />
+                  <span className="truncate">{r.name}</span>
+                </button>
+              ))}
+              {people.length > shown.length && (
+                <span className="self-center text-xs text-[var(--dim)]">
+                  只顯示前 {shown.length} 位（共 {people.length} 位）
+                </span>
+              )}
+            </div>
+          )}
+          {picked && (
+            <FriendDetailModal stacked onClose={() => setPicked(null)}>
+              {renderFriend(picked, (name) => setPicked(name || null))}
+            </FriendDetailModal>
+          )}
         </div>
       </div>
     </div>,
@@ -6023,29 +6074,33 @@ function PostModal({
 function FriendDetailModal({
   children,
   onClose,
+  stacked = false,
 }: {
   children: ReactNode;
   onClose: () => void;
+  stacked?: boolean;
 }) {
   const closeRef = useRef<HTMLButtonElement | null>(null);
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onCloseRef.current();
+      if (e.key !== "Escape") return;
+      e.stopImmediatePropagation();
+      onCloseRef.current();
     };
-    window.addEventListener("keydown", onKey);
+    window.addEventListener("keydown", onKey, true);
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     closeRef.current?.focus();
     return () => {
-      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("keydown", onKey, true);
       document.body.style.overflow = prevOverflow;
     };
   }, []);
   return createPortal(
     <div
-      className="anim-fade fixed inset-0 z-50 flex items-stretch justify-center bg-[#050505]/45 p-2 backdrop-blur-[2px] sm:p-6"
+      className={`anim-fade fixed inset-0 flex items-stretch justify-center bg-[#050505]/45 p-2 backdrop-blur-[2px] sm:p-6 ${stacked ? "z-[60]" : "z-50"}`}
       onClick={onClose}
     >
       <div
@@ -6291,6 +6346,8 @@ function GroupCard({
   onRemoveSecondary,
   onClearMembership,
   onSelectFriend,
+  scoreOf,
+  joined,
 }: {
   group: CircleGroupView;
   manual: boolean;
@@ -6315,6 +6372,8 @@ function GroupCard({
   onRemoveSecondary: (friend: string, key: CircleKey) => void;
   onClearMembership: (friend: string) => void;
   onSelectFriend: (name: string) => void;
+  scoreOf: (name: string) => number;
+  joined: (name: string) => boolean;
 }) {
   const [expanded, setExpanded] = useState(false);
   const [query, setQuery] = useState("");
@@ -6323,6 +6382,9 @@ function GroupCard({
   const [adding, setAdding] = useState(false);
   const [addQuery, setAddQuery] = useState("");
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const activePreview = group.members
+    .filter((m) => joined(m.name) && scoreOf(m.name) > 0)
+    .sort((a, b) => scoreOf(b.name) - scoreOf(a.name));
   const primaryCount = group.members.filter((m) => m.role === "primary").length;
   const secondaryCount = group.members.length - primaryCount;
   const q = query.trim();
@@ -6454,22 +6516,30 @@ function GroupCard({
         <span className="text-[var(--dim)]">活躍度</span>
         <GroupActivityBar value={group.activity} max={maxActivity} />
       </div>
-      {!expanded && group.members.length > 0 && (
-        <div className="mt-2.5 flex flex-wrap gap-1">
-          {group.members.slice(0, 14).map((m) => (
-            <button
-              key={m.name}
-              type="button"
-              aria-label={`查看 ${m.name}`}
-              onClick={() => onSelectFriend(m.name)}
-            >
-              <Avatar name={m.name} size={30} />
-            </button>
-          ))}
-          {group.members.length > 14 && (
-            <span className="self-center text-xs text-[var(--dim)]">
-              +{group.members.length - 14}
-            </span>
+      {!expanded && (
+        <div className="mt-2.5">
+          <p className="text-[11px] text-[var(--dim)]">近一年較活躍</p>
+          {activePreview.length === 0 ? (
+            <p className="mt-1 text-xs text-[var(--dim)]">這段時間沒有互動</p>
+          ) : (
+            <div className="mt-1 flex flex-wrap gap-1">
+              {activePreview.slice(0, 14).map((m) => (
+                <button
+                  key={m.name}
+                  type="button"
+                  aria-label={`查看 ${m.name}`}
+                  title={`${m.name}・${Math.round(scoreOf(m.name)).toLocaleString()} 分`}
+                  onClick={() => onSelectFriend(m.name)}
+                >
+                  <Avatar name={m.name} size={30} />
+                </button>
+              ))}
+              {activePreview.length > 14 && (
+                <span className="self-center text-xs text-[var(--dim)]">
+                  +{activePreview.length - 14}
+                </span>
+              )}
+            </div>
           )}
         </div>
       )}
@@ -6599,6 +6669,8 @@ function CirclesView({
   onRemoveSecondary,
   onClearMembership,
   onSelectFriend,
+  cursorIdx,
+  sinceIdxOf,
 }: {
   manualGroups: CircleGroupView[];
   autoGroups: CircleGroupView[];
@@ -6616,6 +6688,8 @@ function CirclesView({
   onRemoveSecondary: (friend: string, key: CircleKey) => void;
   onClearMembership: (friend: string) => void;
   onSelectFriend: (name: string) => void;
+  cursorIdx: number;
+  sinceIdxOf: Map<string, number | null>;
 }) {
   const [newName, setNewName] = useState("");
   const [newError, setNewError] = useState("");
@@ -6715,9 +6789,17 @@ function CirclesView({
     };
   }, []);
 
+  const scoreOf = (name: string) =>
+    allFriends.find((f) => f.name === name)?.score ?? 0;
+  const joined = (name: string) => {
+    const since = sinceIdxOf.get(name);
+    return since == null || since <= cursorIdx;
+  };
   const cardProps = {
     maxActivity,
     allFriends,
+    scoreOf,
+    joined,
     circleOptions,
     membershipOf,
     primaryOverrideOf,
