@@ -280,7 +280,7 @@ export async function parseArchive(
       messageFiles.push(file);
       continue;
     }
-    if (/^your_posts(_\d+)?\.json$/.test(base)) {
+    if (/^your_posts/.test(base) && base.endsWith(".json")) {
       postFiles.push(file);
       continue;
     }
@@ -372,7 +372,10 @@ export async function parseArchive(
     ownerName = best;
   }
   if (!ownerName) {
-    throw new Error("無法從封存判斷帳號本人姓名。請確認封存包含「個人檔案資訊」或「訊息」資料。");
+    // Connector quick exports have no profile file and no messages. The
+    // metadata names the account; otherwise any name works, because sent
+    // messages are absent and received comments already name the author.
+    ownerName = "我";
   }
 
   for (const { sender, ms, participants, isGroup } of bufferedMessages) {
@@ -408,7 +411,10 @@ export async function parseArchive(
       continue;
     }
     stats.filesRead++;
-    const entries = asArray(root);
+    const wrapped = asRecord(root);
+    const entries = asArray(
+      wrapped?.["comments_v2"] ?? wrapped?.["reactions_v2"] ?? root,
+    );
     for (const raw of entries) {
       const entry = asRecord(raw);
       if (!entry) continue;
