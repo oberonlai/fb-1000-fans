@@ -17,7 +17,7 @@ function kindOf(text){if(/留言|comment|回覆|replied/i.test(text))return "com
 function pageKind(){var p=location.pathname;if(/\\/friends/.test(p))return "friends";if(/\\/notifications/.test(p))return "notes";return "posts";}
 var box=document.createElement("div");
 box.style.cssText="position:fixed;z-index:2147483647;top:14px;right:14px;width:320px;background:#fff;color:#050505;border:1px solid #ced0d4;border-radius:8px;padding:14px 16px;font:14px/1.5 system-ui,sans-serif;box-shadow:0 10px 34px rgba(0,0,0,.22)";
-box.innerHTML='<b>FB1000 快速匯入</b><div id="fbqS" style="margin-top:6px">準備中…</div><div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap"><button id="fbqGo" type="button" style="background:#1877f2;color:#fff;border:0;border-radius:6px;padding:6px 10px">抓這一頁</button><button id="fbqDl" type="button" style="background:#fff;border:1px solid #ced0d4;border-radius:6px;padding:6px 10px">下載 JSON</button><button id="fbqX" type="button" style="background:#fff;border:1px solid #ced0d4;border-radius:6px;padding:6px 10px">關閉</button></div><div style="margin-top:8px;color:#65676b;font-size:12px">只抓畫面上載入的近期內容，不是完整歷史。請依序打開朋友清單、通知、你的個人檔案，各按一次。Facebook 改版可能抓不到。資料只留在這台瀏覽器。</div>';
+box.innerHTML='<b>Friends-1000 快速匯入</b><div id="fbqS" style="margin-top:6px">準備中…</div><div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap"><button id="fbqGo" type="button" style="background:#1877f2;color:#fff;border:0;border-radius:6px;padding:6px 10px">抓這一頁</button><button id="fbqDl" type="button" style="background:#fff;border:1px solid #ced0d4;border-radius:6px;padding:6px 10px">下載 JSON</button><button id="fbqX" type="button" style="background:#fff;border:1px solid #ced0d4;border-radius:6px;padding:6px 10px">關閉</button></div><div style="margin-top:8px;color:#65676b;font-size:12px">只抓畫面上載入的近期內容，不是完整歷史。請依序打開朋友清單、通知、你的個人檔案，各按一次。Facebook 改版可能抓不到。資料只留在這台瀏覽器。</div>';
 document.body.appendChild(box);
 function st(t){var e=document.getElementById("fbqS");if(e)e.textContent=t;}
 function summary(){var d=load();st("暫存："+d.friends.length+" 位朋友、"+d.events.length+" 筆通知、"+d.posts.length+" 則貼文。這一頁是"+({friends:"朋友清單",notes:"通知",posts:"貼文"}[pageKind()])+"。");}
@@ -101,7 +101,7 @@ function download(){
   var u=URL.createObjectURL(blob); var a=document.createElement("a");
   a.href=u; a.download="quick-import.json"; document.body.appendChild(a); a.click(); a.remove();
   setTimeout(function(){URL.revokeObjectURL(u);},4000);
-  st("已下載 quick-import.json。回到 FB1000，用「更多 → 快速匯入」選這個檔。");
+  st("已下載 quick-import.json。回到 Friends-1000，用「更多 → 快速匯入」選這個檔。");
 }
 document.getElementById("fbqGo").onclick=function(e){e.stopPropagation();grab();};
 document.getElementById("fbqDl").onclick=function(e){e.stopPropagation();download();};

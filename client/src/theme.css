@@ -68,6 +68,16 @@ body {
   font-family: var(--font-sans-tc);
 }
 
+/* Wordmark uses Facebook's published interface stack. Optimistic, the
+   proprietary face, is not licensed for embedding. */
+.logo-wordmark {
+  font-family: "Segoe UI Historic", "Segoe UI", Helvetica, Arial, sans-serif;
+  font-weight: 700;
+  letter-spacing: -0.04em;
+  line-height: 1;
+  color: #1877f2;
+}
+
 /* Phone tap targets: at least 32px tall. */
 @layer base {
   html,

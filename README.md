@@ -159,7 +159,7 @@ bun run typecheck   # client + server 型別檢查
 
 ## Cloudflare Workers
 
-This project builds to a static site served by a Cloudflare Workers assets-only Worker (`wrangler.jsonc`, name `fb-1000-fans`, directory `./dist`, SPA fallback).
+This project builds to a static site served by a Cloudflare Workers assets-only Worker (`wrangler.jsonc`, name `friends-1000`, directory `./dist`, SPA fallback). Live URL: https://friends-1000.service-24c.workers.dev
 
 - Build: `npm install && npm run build` → output in `./dist` (`npm run typecheck` for types).
 - Data stays in the browser: the archive is parsed locally and everything (dataset, avatars, circles) is stored in the visitor's IndexedDB. No Facebook data is sent to any server, D1, KV or API.

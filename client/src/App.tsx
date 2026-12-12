@@ -2007,8 +2007,8 @@ export function App() {
           the collapsible 更多 panel so nothing floats over the content. */}
       <header className="z-20 shrink-0 border-b border-[var(--border)] bg-white/95 px-3 pb-2.5 pt-2.5 backdrop-blur sm:px-5">
         <div className="mx-auto flex w-full max-w-6xl min-w-0 items-center gap-2.5">
-          <span className="min-w-0 truncate font-display text-base font-bold tracking-tight text-[var(--accent)] sm:text-lg">
-            FB1000
+          <span className="logo-wordmark min-w-0 truncate text-[22px] sm:text-[26px]">
+            Friends-1000
           </span>
           {mode === "demo" && (
             <span className="shrink-0 rounded-md bg-[var(--accent)] px-2 py-0.5 text-[11px] font-bold leading-4 text-white">
@@ -3009,7 +3009,7 @@ function QuickImportCard({
             title="拖到書籤列，不要直接點"
             className="mx-1 inline-block rounded-md bg-[var(--accent)] px-3 py-1 text-xs font-medium text-[var(--on-accent)]"
           >
-            FB1000 快速匯入
+            Friends-1000 快速匯入
           </a>
         </li>
         <li>打開朋友清單、通知、你的個人檔案，各按一次書籤裡的「抓這一頁」。</li>
