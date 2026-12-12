@@ -7508,7 +7508,8 @@ function NeglectedView({
             ? Math.min(1, Math.max(0, 1 - r.givenAll / r.receivedAll))
             : 0;
         let score: number;
-        let eligible = r.peak12 > 0;
+        // A friend who interacted in the cursor month is not neglected.
+        let eligible = r.peak12 > 0 && r.lastIdx !== cursorIdx;
         if (filter === "peak") {
           eligible = eligible && hist >= 0.3;
           score = hist * (0.55 * r.decline + 0.45 * recency);
@@ -7558,7 +7559,7 @@ function NeglectedView({
     <div className="absolute inset-0 overflow-y-auto bg-white">
       <div className="mx-auto max-w-3xl px-3 pb-6 pt-3 sm:px-4">
         <div className="flex items-center justify-between px-1 pb-2 text-xs text-[var(--dim)]">
-          <span>點一下朋友展開明細，再點一次收合</span>
+          <span>這個月有互動的人不列入。點一下展開明細，再點一次收合</span>
           <span className="tabular-nums">{shown.length} 位</span>
         </div>
         {helpOpen && (
