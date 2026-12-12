@@ -37,6 +37,24 @@ function fmtMonth(idx: number): string {
   return `${Math.floor(idx / 12)}-${String((idx % 12) + 1).padStart(2, "0")}`;
 }
 
+// Enter during zhuyin/pinyin confirms a candidate. Chrome reports that key as
+// composing (or keyCode 229). Safari ends composition first, then sends Enter.
+function enterIsImeConfirm(e: {
+  keyCode: number;
+  nativeEvent: { isComposing: boolean };
+  currentTarget: HTMLInputElement;
+}): boolean {
+  if (e.nativeEvent.isComposing || e.keyCode === 229) return true;
+  return e.currentTarget.dataset.imeJustEnded === "1";
+}
+
+function markImeEnded(el: HTMLInputElement) {
+  el.dataset.imeJustEnded = "1";
+  queueMicrotask(() => {
+    delete el.dataset.imeJustEnded;
+  });
+}
+
 const taipeiMonthFmt = new Intl.DateTimeFormat("en-US", {
   timeZone: "Asia/Taipei",
   year: "numeric",
@@ -6785,8 +6803,10 @@ function GroupCard({
               maxLength={50}
               aria-label="圈子名稱"
               onChange={(e) => onEditName(e.target.value)}
+              onCompositionEnd={(e) => markImeEnded(e.currentTarget)}
               onKeyDown={(e) => {
-                if (e.key === "Enter") onSaveEdit();
+                if (e.key !== "Enter" || enterIsImeConfirm(e)) return;
+                onSaveEdit();
               }}
               className="min-w-0 flex-1 rounded-md border border-[var(--border)] px-3 py-1 text-sm outline-none"
             />
@@ -7212,8 +7232,10 @@ function CirclesView({
             value={newName}
             maxLength={50}
             onChange={(e) => setNewName(e.target.value)}
+            onCompositionEnd={(e) => markImeEnded(e.currentTarget)}
             onKeyDown={(e) => {
-              if (e.key === "Enter") create();
+              if (e.key !== "Enter" || enterIsImeConfirm(e)) return;
+              create();
             }}
             placeholder="新群組名稱"
             aria-label="新群組名稱"
