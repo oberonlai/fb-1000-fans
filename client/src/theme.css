@@ -25,21 +25,21 @@
   --font-sans-tc: "Noto Sans TC", system-ui, -apple-system, sans-serif;
 }
 
-/* Committed design direction: clean white page in both color schemes —
-   the graph itself is the page; controls float over it. */
+/* Facebook-like chrome: gray page, white cards, #1877F2 actions.
+   Circle colors stay separate so groups remain distinguishable. */
 :root {
   color-scheme: light;
-  --bg: #ffffff;
-  --surface: #f6f7fb;
-  --text: #1d2436;
-  --dim: #66708c;
-  --border: #dde2ee;
-  --accent: #e14e1d;
+  --bg: #f0f2f5;
+  --surface: #e4e6eb;
+  --text: #050505;
+  --dim: #65676b;
+  --border: #ced0d4;
+  --accent: #1877f2;
   --on-accent: #ffffff;
-  --gold: #f0a50c;
-  --radius: 12px;
+  --gold: #1877f2;
+  --radius: 8px;
   --space-surface: var(--surface);
-  --space-surface-alt: #eceff6;
+  --space-surface-alt: #e4e6eb;
   --space-muted: var(--dim);
   --space-border: var(--border);
   --space-accent: var(--accent);
@@ -48,13 +48,14 @@
 @media (prefers-color-scheme: dark) {
   :root {
     color-scheme: light;
-    --bg: #ffffff;
-    --surface: #f6f7fb;
-    --text: #1d2436;
-    --dim: #66708c;
-    --border: #dde2ee;
-    --accent: #e14e1d;
+    --bg: #f0f2f5;
+    --surface: #e4e6eb;
+    --text: #050505;
+    --dim: #65676b;
+    --border: #ced0d4;
+    --accent: #1877f2;
     --on-accent: #ffffff;
+    --gold: #1877f2;
   }
 }
 
@@ -64,7 +65,7 @@ body {
 }
 
 .font-display {
-  font-family: var(--font-serif-tc);
+  font-family: var(--font-sans-tc);
 }
 
 /* Phone tap targets: at least 32px tall. */
@@ -195,7 +196,7 @@ body {
   .seg-btn[aria-pressed="true"] {
     background: var(--accent);
     color: var(--on-accent);
-    box-shadow: 0 1px 2px rgba(225, 78, 29, 0.28);
+    box-shadow: 0 1px 2px rgba(24, 119, 242, 0.28);
   }
 
   /* Outline pill button. */
@@ -231,7 +232,7 @@ body {
     background: var(--accent);
     color: var(--on-accent);
     font-weight: 500;
-    box-shadow: 0 1px 2px rgba(225, 78, 29, 0.25);
+    box-shadow: 0 1px 2px rgba(24, 119, 242, 0.25);
   }
   .btn-primary:hover:not(:disabled) {
     background: color-mix(in srgb, var(--accent) 88%, #000000);
@@ -298,7 +299,7 @@ input[type="range"] {
    deepens on hover — never the chunky OS-default bar. */
 * {
   scrollbar-width: thin;
-  scrollbar-color: rgba(102, 112, 140, 0.45) transparent;
+  scrollbar-color: rgba(101, 103, 107, 0.45) transparent;
 }
 *::-webkit-scrollbar {
   width: 6px;
@@ -308,11 +309,11 @@ input[type="range"] {
   background: transparent;
 }
 *::-webkit-scrollbar-thumb {
-  background: rgba(102, 112, 140, 0.35);
+  background: rgba(101, 103, 107, 0.35);
   border-radius: 999px;
 }
 *::-webkit-scrollbar-thumb:hover {
-  background: rgba(102, 112, 140, 0.65);
+  background: rgba(101, 103, 107, 0.65);
 }
 *::-webkit-scrollbar-corner {
   background: transparent;
@@ -322,7 +323,7 @@ input[type="range"] {
 .tour-ring {
   position: fixed;
   border-radius: 14px;
-  box-shadow: 0 0 0 9999px rgba(29, 36, 54, 0.46);
+  box-shadow: 0 0 0 9999px rgba(5, 5, 5, 0.46);
   outline: 2px solid #fff;
   pointer-events: none;
 }
@@ -338,5 +339,5 @@ input[type="range"] {
   border: 1px solid var(--border);
   background: #fff;
   padding: 16px;
-  box-shadow: 0 16px 40px rgba(29, 36, 54, 0.18);
+  box-shadow: 0 16px 40px rgba(5, 5, 5, 0.18);
 }

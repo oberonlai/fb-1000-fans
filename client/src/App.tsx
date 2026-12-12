@@ -318,7 +318,7 @@ const FALLBACK_COLORS = [
   "#eec39b", "#a3bde8", "#93cfc9", "#eeb3cd", "#b3a6e3",
   "#bcd69a", "#ecc98f", "#9ec9dd", "#e3abab", "#bcd69a",
 ];
-const AVATAR_TEXT = "#39415a";
+const AVATAR_TEXT = "#050505";
 
 // Cluster assignment of whichever demo bundle is on screen (1000 /
 // 5000 / 20000 have different name sets). The App swaps this whenever
@@ -328,11 +328,11 @@ let activeDemoClusters: Record<string, number> = DEMO_CLUSTERS;
 function avatarColor(name: string): string {
   const cluster = activeDemoClusters[name];
   if (cluster !== undefined) {
-    return CLUSTER_COLORS[cluster % CLUSTER_COLORS.length] ?? "#66708c";
+    return CLUSTER_COLORS[cluster % CLUSTER_COLORS.length] ?? "#65676b";
   }
   let h = 0;
   for (let i = 0; i < name.length; i++) h = (h * 31 + name.charCodeAt(i)) | 0;
-  return FALLBACK_COLORS[Math.abs(h) % FALLBACK_COLORS.length] ?? "#66708c";
+  return FALLBACK_COLORS[Math.abs(h) % FALLBACK_COLORS.length] ?? "#65676b";
 }
 
 function initialOf(name: string): string {
@@ -343,7 +343,7 @@ function initialOf(name: string): string {
 // Community (小圈圈) colors; -1 is the misc bucket for lone friends.
 function communityColor(c: number): string {
   if (c < 0) return "#9aa3b8";
-  return CLUSTER_COLORS[c % CLUSTER_COLORS.length] ?? "#66708c";
+  return CLUSTER_COLORS[c % CLUSTER_COLORS.length] ?? "#65676b";
 }
 
 /* Real friend photos (from the user's own avatar-pack import): name →
@@ -1894,7 +1894,7 @@ export function App() {
   if (dataset.isPending && mode === "real") {
     return (
       <div className="flex min-h-dvh items-center justify-center bg-[var(--bg)] text-[var(--dim)]">
-        <SafeAreaTopScrim backgroundColor="var(--bg)" />
+        <SafeAreaTopScrim backgroundColor="#ffffff" />
         載入中…
       </div>
     );
@@ -1903,7 +1903,7 @@ export function App() {
   if (mode === "real" && (dataset.error || !realData)) {
     return (
       <div className="min-h-dvh bg-[var(--bg)] px-4 py-10 text-[var(--text)]">
-        <SafeAreaTopScrim backgroundColor="var(--bg)" />
+        <SafeAreaTopScrim backgroundColor="#ffffff" />
         <p>資料載入失敗。</p>
         <div className="mt-4 flex gap-2">
           <button
@@ -1928,7 +1928,7 @@ export function App() {
   if (!data) {
     return (
       <div className="flex min-h-dvh items-center justify-center bg-[var(--bg)] text-[var(--dim)]">
-        <SafeAreaTopScrim backgroundColor="var(--bg)" />
+        <SafeAreaTopScrim backgroundColor="#ffffff" />
         載入中…
       </div>
     );
@@ -1997,17 +1997,17 @@ export function App() {
 
   return (
     <div className="flex h-dvh flex-col bg-[var(--bg)] text-[var(--text)]">
-      <SafeAreaTopScrim backgroundColor="var(--bg)" />
+      <SafeAreaTopScrim backgroundColor="#ffffff" />
 
       {/* Fixed header: identity + view tabs; secondary controls live in
           the collapsible 更多 panel so nothing floats over the content. */}
       <header className="z-20 shrink-0 border-b border-[var(--border)] bg-white/95 px-3 pb-2.5 pt-2.5 backdrop-blur sm:px-5">
         <div className="mx-auto flex w-full max-w-6xl min-w-0 items-center gap-2.5">
-          <span className="min-w-0 truncate font-display text-base font-bold tracking-wide sm:text-lg">
+          <span className="min-w-0 truncate font-display text-base font-bold tracking-tight text-[var(--accent)] sm:text-lg">
             FB1000
           </span>
           {mode === "demo" && (
-            <span className="shrink-0 rounded-full bg-[var(--gold)] px-2 py-0.5 text-[11px] font-bold leading-4 text-[#23180a]">
+            <span className="shrink-0 rounded-full bg-[var(--accent)] px-2 py-0.5 text-[11px] font-bold leading-4 text-white">
               示範資料
             </span>
           )}
@@ -2417,7 +2417,7 @@ function ModeToggle({
           aria-label={key === "demo" ? "示範資料" : label}
           className={`rounded-full px-3.5 py-1 text-sm font-medium ${
             mode === key
-              ? "bg-[var(--gold)] text-[#23180a] shadow-sm"
+              ? "bg-[var(--accent)] text-white shadow-sm"
               : "text-[var(--dim)] hover:bg-white hover:text-[var(--text)]"
           }`}
           onClick={() => onChange(key)}
@@ -2444,8 +2444,8 @@ const BOOKMARKLET_CODE = `(function(){
 if (window.__fbAv) { return; }
 window.__fbAv = 1;
 var box = document.createElement('div');
-box.style.cssText = 'position:fixed;z-index:2147483647;top:14px;right:14px;width:300px;background:#ffffff;color:#1d2436;border:1px solid #dde2ee;border-radius:12px;padding:14px 16px;font:14px/1.55 system-ui,sans-serif;box-shadow:0 10px 34px rgba(0,0,0,0.22)';
-box.innerHTML = '<b>FB 朋友頭像擷取</b><div id="fbavS" style="margin-top:6px">準備中…</div><div style="margin-top:6px;color:#66708c;font-size:12px">全程只在你的瀏覽器進行，完成後自動下載 avatars.json。點這個框可取消。</div>';
+box.style.cssText = 'position:fixed;z-index:2147483647;top:14px;right:14px;width:300px;background:#ffffff;color:#050505;border:1px solid #ced0d4;border-radius:12px;padding:14px 16px;font:14px/1.55 system-ui,sans-serif;box-shadow:0 10px 34px rgba(0,0,0,0.22)';
+box.innerHTML = '<b>FB 朋友頭像擷取</b><div id="fbavS" style="margin-top:6px">準備中…</div><div style="margin-top:6px;color:#65676b;font-size:12px">全程只在你的瀏覽器進行，完成後自動下載 avatars.json。點這個框可取消。</div>';
 document.body.appendChild(box);
 var cancelled = false;
 box.addEventListener('click', function(){ cancelled = true; });
@@ -2998,7 +2998,7 @@ function WeightsPanel({
 
 /* ---------------- Timeline (fixed bottom bar, single cursor) -------- */
 
-// One orange cursor, month-snapped. Dragging it scrubs history; the views
+// One blue cursor, month-snapped. Dragging it scrubs history; the views
 // show the trailing-12-months state at the cursor month, and playback is
 // simply the cursor advancing month by month.
 function Timeline({
@@ -3161,7 +3161,7 @@ function Timeline({
               style={{ left: `${pct(idx)}%` }}
             />
           ))}
-          {/* The single orange cursor: a line through the bars plus a
+          {/* The single blue cursor: a line through the bars plus a
               chunky grip, month-snapped, with a wide touch target. */}
           {empty && (
             <div className="pointer-events-none absolute inset-x-0 top-[1.05rem] h-px bg-[var(--border)]" />
@@ -4202,7 +4202,7 @@ function GraphCanvas({
       links.map((l) => {
         const ca = communityOf.get(l.a) ?? -1;
         const sameCircle = ca === (communityOf.get(l.b) ?? -2);
-        const hex = sameCircle ? communityColor(ca) : "#66708c";
+        const hex = sameCircle ? communityColor(ca) : "#65676b";
         const wFrac = l.weight / maxWeight;
         return {
           a: l.a,
@@ -4313,7 +4313,7 @@ function GraphCanvas({
         ctx.moveTo(center, center);
         ctx.lineTo(n.x, n.y);
         ctx.strokeStyle = isSel
-          ? `rgba(225,78,29,${n.alpha})`
+          ? `rgba(24,119,242,${n.alpha})`
           : `rgba(102,112,140,${(0.08 + (f.score / maxScore) * 0.22) * n.alpha * dimOf(f.name)})`;
         ctx.lineWidth = 1 + (f.score / maxScore) * 3;
         ctx.stroke();
@@ -4344,7 +4344,7 @@ function GraphCanvas({
             const touches = l.a === selected || l.b === selected;
             const bothMutual =
               selNeighbors?.has(l.a) && selNeighbors?.has(l.b);
-            if (touches) style = `rgba(225,78,29,${0.75 * fq})`;
+            if (touches) style = `rgba(24,119,242,${0.75 * fq})`;
             else if (bothMutual) style = `rgba(102,112,140,${0.45 * fq})`;
             else style = `rgba(102,112,140,${0.05 * fq})`;
           } else if (l.sameCircle) {
@@ -4370,7 +4370,7 @@ function GraphCanvas({
       // Owner avatar at the center.
       ctx.beginPath();
       ctx.arc(center, center, 30, 0, Math.PI * 2);
-      ctx.fillStyle = "#e14e1d";
+      ctx.fillStyle = "#1877f2";
       ctx.fill();
       ctx.fillStyle = "#ffffff";
       ctx.font = "700 16px 'Noto Sans TC', system-ui, sans-serif";
@@ -4395,7 +4395,7 @@ function GraphCanvas({
             n.y,
             n.r,
             isSel || isHov
-              ? "#e14e1d"
+              ? "#1877f2"
               : communityColor(communityOf.get(n.name) ?? -1),
             isSel ? 3.5 : 2.5,
             alpha,
@@ -4489,7 +4489,7 @@ function GraphCanvas({
         ctx.lineWidth = 1.2;
         ctx.stroke();
         ctx.globalAlpha = 1;
-        ctx.fillStyle = "#39415a";
+        ctx.fillStyle = "#050505";
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
         ctx.fillText(pill.label, pill.x + pill.w / 2, pill.y + h / 2 + 0.5);
@@ -4546,10 +4546,10 @@ function GraphCanvas({
           ctx.save();
           ctx.globalAlpha = n.alpha;
           ctx.font = "700 12.5px 'Noto Sans TC', system-ui, sans-serif";
-          ctx.fillStyle = isSel ? "#e14e1d" : "#1d2436";
+          ctx.fillStyle = isSel ? "#1877f2" : "#050505";
           ctx.fillText(n.name, sx, sy + sr + 4);
           ctx.font = "500 11px 'Noto Sans TC', system-ui, sans-serif";
-          ctx.fillStyle = "#66708c";
+          ctx.fillStyle = "#65676b";
           ctx.fillText(`共同朋友 ${count} 位`, sx, sy + sr + 20);
           ctx.restore();
         }
@@ -4816,7 +4816,7 @@ function BubbleCanvas({
             n.x,
             n.y,
             n.r,
-            isSel || isHov ? "#e14e1d" : n.rank < 3 ? "#f0a50c" : null,
+            isSel || isHov ? "#1877f2" : n.rank < 3 ? "#0866ff" : null,
             isSel ? 4 : 3,
             n.alpha,
             true,
@@ -4830,7 +4830,7 @@ function BubbleCanvas({
         ctx,
         crowdNodes,
         (n) => communityColor(communityOf.get(n.name) ?? -1),
-        (n) => (n.rank < 3 ? "#f0a50c" : null),
+        (n) => (n.rank < 3 ? "#0866ff" : null),
         3,
       );
       // Full names appear ONLY for the hovered / selected bubble — the
@@ -4877,10 +4877,10 @@ function BubbleCanvas({
         ctx.lineWidth = 1;
         ctx.stroke();
         ctx.font = "700 12.5px 'Noto Sans TC', system-ui, sans-serif";
-        ctx.fillStyle = isSel ? "#e14e1d" : "#1d2436";
+        ctx.fillStyle = isSel ? "#1877f2" : "#050505";
         ctx.fillText(n.name, px + pw / 2, py + 5);
         ctx.font = "500 11px 'Noto Sans TC', system-ui, sans-serif";
-        ctx.fillStyle = "#66708c";
+        ctx.fillStyle = "#65676b";
         ctx.fillText(scoreText, px + pw / 2, py + 22);
         ctx.restore();
       }
@@ -5520,7 +5520,7 @@ function PostAnalysis({
         ctx.fillRect(i * bw + 0.5, y - h, Math.max(1, bw - 1), h);
         if (hoverSeg && hoverSeg.key === key && hoverSeg.c === c) {
           ctx.globalAlpha = 1;
-          ctx.strokeStyle = "#1d2436";
+          ctx.strokeStyle = "#050505";
           ctx.lineWidth = 1.5;
           ctx.strokeRect(i * bw + 0.5, y - h, Math.max(1, bw - 1), h);
         }
@@ -5531,7 +5531,7 @@ function PostAnalysis({
       const showLabel =
         granularity === "year" || key % 12 === 0;
       if (showLabel) {
-        ctx.fillStyle = "#66708c";
+        ctx.fillStyle = "#65676b";
         ctx.font = "10px 'Noto Sans TC', system-ui, sans-serif";
         ctx.textAlign = "left";
         ctx.textBaseline = "top";
@@ -5905,7 +5905,7 @@ function PostModal({
     .slice(0, 80);
   return createPortal(
     <div
-      className="anim-fade fixed inset-0 z-50 flex items-stretch justify-center bg-[#1d2436]/45 p-2 backdrop-blur-[2px] sm:p-6"
+      className="anim-fade fixed inset-0 z-50 flex items-stretch justify-center bg-[#050505]/45 p-2 backdrop-blur-[2px] sm:p-6"
       onClick={onClose}
     >
       <div
@@ -6282,7 +6282,7 @@ function GroupCard({
       className="rounded-[var(--radius)] border p-4 transition-colors"
       style={{
         borderColor: isDropTarget ? "var(--accent)" : "var(--border)",
-        backgroundColor: isDropTarget ? "#fff4ee" : "#ffffff",
+        backgroundColor: isDropTarget ? "#e7f3ff" : "#ffffff",
       }}
     >
       <div className="flex flex-wrap items-center gap-2">
@@ -6755,7 +6755,7 @@ function CirclesView({
           style={{
             borderColor:
               drag?.over === "__clear__" ? "var(--accent)" : "var(--border)",
-            backgroundColor: drag?.over === "__clear__" ? "#fff4ee" : "#ffffff",
+            backgroundColor: drag?.over === "__clear__" ? "#e7f3ff" : "#ffffff",
             color: "var(--dim)",
           }}
         >
@@ -6867,7 +6867,7 @@ function MonthlySparkline({
     for (const [idx, v] of byIdx) {
       if (v <= 0) continue;
       const bh = Math.max(1.5, (v / maxV) * (h - 8));
-      ctx.fillStyle = idx === peakIdx ? "#f0a50c" : "#e14e1d";
+      ctx.fillStyle = idx === peakIdx ? "#0866ff" : "#1877f2";
       ctx.globalAlpha = idx === peakIdx ? 1 : 0.65;
       ctx.fillRect((idx - minIdx) * bw, h - bh, Math.max(1, bw - 0.5), bh);
     }
