@@ -16,6 +16,8 @@ import { api, type ApiResponse } from "./api";
 import { parseArchive, type ParsedDataset } from "./parseArchive";
 import { QUICK_BOOKMARKLET_HREF } from "./quickBookmarklet";
 import { parseQuickImport } from "./quickImport";
+import { createAvatar } from "@dicebear/core";
+import * as lorelei from "@dicebear/lorelei";
 import {
 DEMO_DATASET,
 DEMO_CLUSTERS,
@@ -383,7 +385,7 @@ function usePhotoTick() {
 
 function Avatar({ name, size = 36 }: { name: string; size?: number }) {
   usePhotoTick();
-  const photo = photoImageOf(name);
+  const photo = photoImageOf(name) ?? getAvatarImage(name);
   if (photo) {
     return (
       <img
@@ -413,26 +415,44 @@ function Avatar({ name, size = 36 }: { name: string; size?: number }) {
 }
 
 // Offscreen avatar sprites, rendered once per friend and reused every frame.
+const SKIN_COLORS = ["ffdbb4", "edb98a", "d08b5b", "ae5d29", "614335"];
+const HAIR_COLORS = ["0e0e0e", "3a1d0c", "6a4e35", "cb9e6e", "e8e1e1", "ab2e2e"];
+function hashName(name: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < name.length; i++) {
+    h ^= name.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return h >>> 0;
+}
+function demoPortrait(name: string): HTMLCanvasElement {
+  const h = hashName(name);
+  const svg = createAvatar(lorelei, {
+    seed: name,
+    size: 96,
+    backgroundColor: ["f0f2f5"],
+    skinColor: [SKIN_COLORS[h % SKIN_COLORS.length] ?? "edb98a"],
+    hairColor: [HAIR_COLORS[(h >>> 8) % HAIR_COLORS.length] ?? "3a1d0c"],
+  }).toString();
+  const c = document.createElement("canvas");
+  c.width = 96;
+  c.height = 96;
+  const img = new Image();
+  img.onload = () => {
+    const g = c.getContext("2d");
+    if (!g) return;
+    g.drawImage(img, 0, 0, 96, 96);
+    photoListeners.forEach((fn) => fn());
+  };
+  img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+  return c;
+}
 const avatarCache = new Map<string, HTMLCanvasElement>();
 function getAvatarImage(name: string, color?: string): HTMLCanvasElement {
   const key = color ? `${name}|${color}` : name;
   const cached = avatarCache.get(key);
   if (cached) return cached;
-  const c = document.createElement("canvas");
-  c.width = 96;
-  c.height = 96;
-  const g = c.getContext("2d");
-  if (g) {
-    g.beginPath();
-    g.arc(48, 48, 47, 0, Math.PI * 2);
-    g.fillStyle = color ?? avatarColor(name);
-    g.fill();
-    g.fillStyle = AVATAR_TEXT;
-    g.font = "700 40px 'Noto Sans TC', system-ui, sans-serif";
-    g.textAlign = "center";
-    g.textBaseline = "middle";
-    g.fillText(initialOf(name), 48, 50);
-  }
+  const c = demoPortrait(name);
   avatarCache.set(key, c);
   return c;
 }

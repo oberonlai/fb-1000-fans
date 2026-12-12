@@ -151,6 +151,37 @@ bun run typecheck   # client + server 型別檢查
 
 `client/src/demoData.ts` 以固定種子產生的完整示範資料集（1,000 位虛構朋友、2,741 條連結、138 篇虛構貼文、14 個虛構圈子），欄位與上列資料集格式相同，另含 `clusters`（姓名→圈子索引）與 `clusterLabels`。人物與貼文皆為虛構。原始產生邏輯（含 5,000／20,000 人壓力測試規模）在 `demoData.ts`。
 
+## 不想等官方匯出
+
+若你有已授權的 Facebook 連接器，可以把下面這段提示詞連同網址交給你的助理（例如 Muse）。它只該讀你自己的資料，做成官方匯出格式的 ZIP。下載後到網站的「更多 → 匯入封存」選進來，先看近期預覽；官方完整匯出到了再匯入覆蓋。
+
+這個網站本身沒有 Facebook 連接器，也不會替你向 Facebook 要資料。提示詞要求對方不要用瀏覽器翻頁抓取，也不要抓別人的資料。
+
+```text
+請幫我抓取我最近一個月的 Facebook 資料，產出可匯入 Friends-1000 的檔案，讓我不用等官方匯出就能先看到近期成果。
+
+抓取方式（重要）：
+- 只用已授權連接的 Facebook 連接器讀我自己的資料，不要用瀏覽器自動化翻頁爬取，不要抓別人的資料
+- 循序節制請求；遇到速率限制或授權被拒絕就停下來告訴我，不要重試繞過
+- 期間：最近一個月（你也可以改成最近三個月）
+
+要抓的內容：
+1. 我自己的貼文：時間、連結、貼文文字
+2. 每篇貼文的留言者：姓名、個人頁連結、留言次數、最後留言時間（不要存留言原文）
+3. 每篇貼文的按讚／心情總數與類型分佈（若連接器不提供按讚者名單，不要捏造，標示缺漏）
+4. 我的朋友清單：姓名、個人頁連結（抓不完就標示 partial）
+5. 不要抓 Messenger 私訊
+
+產出格式：比照 Facebook 官方匯出（Export your information, JSON）結構的 ZIP，檔名 facebook-quick-export.zip，內含：
+- your_facebook_activity/posts/your_posts__check_ins__photos_and_videos_1.json
+- your_facebook_activity/comments_and_reactions/comments.json
+- your_facebook_activity/friends/friends.json
+- _quick_import_metadata.json（註明期間、來源為連接器近期抓取、partial 限制：按讚只有總數、訊息未含、朋友清單可能不完整）
+時間用 Unix timestamp 秒，中文保持正常 UTF-8。
+
+完成後把 ZIP 傳給我，並告訴我抓到幾篇貼文、幾位互動者、朋友幾位，以及任何缺漏。之後我要把這個 ZIP 上傳到 https://friends-1000.service-24c.workers.dev/ 匯入看近期預覽；等官方完整匯出好了，我會再匯入覆蓋補齊歷史。
+```
+
 ## 隱私說明
 
 - Facebook 封存 ZIP **只在你的瀏覽器本機解析**，原始檔案不離開你的裝置；系統只保存彙總統計（每位朋友每月各類互動次數）、朋友清單資訊與你自己的貼文文字，**不保存、不顯示任何訊息原文**。
@@ -163,4 +194,4 @@ This project builds to a static site served by a Cloudflare Workers assets-only 
 
 - Build: `npm install && npm run build` → output in `./dist` (`npm run typecheck` for types).
 - Data stays in the browser: the archive is parsed locally and everything (dataset, avatars, circles) is stored in the visitor's IndexedDB. No Facebook data is sent to any server, D1, KV or API.
-- Deploy is not done yet: nothing has been deployed and no Cloudflare account or secrets are configured. `server/` and `drizzle/` are kept for reference but are not part of the build.
+- Live site: https://friends-1000.service-24c.workers.dev . `server/` and `drizzle/` are kept for reference but are not part of the build.

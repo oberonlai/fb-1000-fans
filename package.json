@@ -9,6 +9,8 @@
     "typecheck": "tsc --noEmit -p client/tsconfig.json"
   },
   "dependencies": {
+    "@dicebear/core": "^9.4.2",
+    "@dicebear/lorelei": "^9.4.2",
     "@tanstack/react-query": "5.100.10",
     "fflate": "^0.8.2",
     "jszip": "^3.10.1",
