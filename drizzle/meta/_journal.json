@@ -1,0 +1,69 @@
+{
+  "version": "7",
+  "dialect": "sqlite",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "6",
+      "when": 1797030839298,
+      "tag": "0001_initial",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "6",
+      "when": 1797030839298,
+      "tag": "0002_friend_interaction_dataset",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1797032275458,
+      "tag": "0003_friend_months_granularity",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "6",
+      "when": 1797034242143,
+      "tag": "0004_friend_profile_urls",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "6",
+      "when": 1797034490688,
+      "tag": "0005_posts_analysis",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "6",
+      "when": 1797034806797,
+      "tag": "0006_manual_circles",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "6",
+      "when": 1797036295907,
+      "tag": "0007_friend_history_signals",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "6",
+      "when": 1797041923820,
+      "tag": "0008_auto_circle_names_and_multi_memberships",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "6",
+      "when": 1797042298691,
+      "tag": "0009_friend_avatars",
+      "breakpoints": true
+    }
+  ]
+}

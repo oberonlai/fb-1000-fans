@@ -1,0 +1,104 @@
+@import url('https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@500;700;900&family=Noto+Sans+TC:wght@400;500;700&display=swap');
+@import "tailwindcss";
+@import "tailwindcss-safe-area";
+
+@theme {
+  --text-xs: 12px;
+  --text-xs--line-height: 16px;
+  --text-sm: 14px;
+  --text-sm--line-height: 20px;
+  --text-base: 16px;
+  --text-base--line-height: 24px;
+  --text-lg: 18px;
+  --text-lg--line-height: 28px;
+  --text-xl: 20px;
+  --text-xl--line-height: 28px;
+  --text-2xl: 24px;
+  --text-2xl--line-height: 32px;
+  --text-3xl: 30px;
+  --text-3xl--line-height: 36px;
+  --text-4xl: 36px;
+  --text-4xl--line-height: 40px;
+  --text-5xl: 48px;
+  --text-5xl--line-height: 52px;
+  --font-serif-tc: "Noto Serif TC", "Songti TC", serif;
+  --font-sans-tc: "Noto Sans TC", system-ui, -apple-system, sans-serif;
+}
+
+/* Committed design direction: clean white page in both color schemes —
+   the graph itself is the page; controls float over it. */
+:root {
+  color-scheme: light;
+  --bg: #ffffff;
+  --surface: #f6f7fb;
+  --text: #1d2436;
+  --dim: #66708c;
+  --border: #dde2ee;
+  --accent: #e14e1d;
+  --on-accent: #ffffff;
+  --gold: #f0a50c;
+  --radius: 12px;
+  --space-surface: var(--surface);
+  --space-surface-alt: #eceff6;
+  --space-muted: var(--dim);
+  --space-border: var(--border);
+  --space-accent: var(--accent);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: light;
+    --bg: #ffffff;
+    --surface: #f6f7fb;
+    --text: #1d2436;
+    --dim: #66708c;
+    --border: #dde2ee;
+    --accent: #e14e1d;
+    --on-accent: #ffffff;
+  }
+}
+
+body {
+  font-family: var(--font-sans-tc);
+  background: var(--bg);
+}
+
+.font-display {
+  font-family: var(--font-serif-tc);
+}
+
+/* Phone tap targets: at least 32px tall. */
+@layer base {
+  button, [role="button"], select, summary, input:not([type="checkbox"], [type="radio"]) {
+    min-height: 2rem;
+  }
+}
+
+input[type="range"] {
+  accent-color: var(--accent);
+}
+
+/* Thin overlay-style scrollbars everywhere (page lists, detail card,
+   post view, month strip): 6px, transparent track, faint thumb that
+   deepens on hover — never the chunky OS-default bar. */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(102, 112, 140, 0.45) transparent;
+}
+*::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+*::-webkit-scrollbar-thumb {
+  background: rgba(102, 112, 140, 0.35);
+  border-radius: 999px;
+}
+*::-webkit-scrollbar-thumb:hover {
+  background: rgba(102, 112, 140, 0.65);
+}
+*::-webkit-scrollbar-corner {
+  background: transparent;
+}

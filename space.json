@@ -1,0 +1,8 @@
+{
+  "description": "An interactive page for exploring the user's Facebook friend interaction frequency over the years, with a draggable timeline, a relationship network graph, and a bubble chart where closer friends appear as larger bubbles.",
+  "entry": "client/dist/index.html",
+  "name": "Facebook 朋友互動關係圖",
+  "platformVersion": 33,
+  "runtime": "typescript",
+  "slug": "facebook-peng-you-hu-dong-guan-xi-tu"
+}
