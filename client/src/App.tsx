@@ -4769,7 +4769,7 @@ function GraphCanvas({
             n.x,
             n.y,
             n.r,
-            isSel || isHov
+            isSel
               ? "#1877f2"
               : communityColor(communityOf.get(n.name) ?? -1),
             isSel ? 3.5 : 2.5,
@@ -5210,7 +5210,7 @@ function BubbleCanvas({
             n.x,
             n.y,
             n.r,
-            isSel || isHov ? "#1877f2" : n.rank < 3 ? "#0866ff" : null,
+            isSel ? "#1877f2" : n.rank < 3 ? "#0866ff" : null,
             isSel ? 4 : 3,
             n.alpha,
             true,
