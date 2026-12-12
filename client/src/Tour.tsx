@@ -12,9 +12,9 @@ export const TOUR_STEPS = [
   },
   {
     id: "import",
-    target: "import",
+    target: "quick",
     title: "匯入自己的 Facebook 資料",
-    body: "到 Facebook「設定 → 你的資訊 → 下載你的資訊」，格式選 JSON、日期選所有時間，下載 ZIP。回到這裡打開「更多 → 匯入封存」選取 ZIP。解析在你的瀏覽器完成，朋友名單不會上傳。",
+    body: "不必乾等官方匯出。打開「更多 → 快速匯入」，把書籤拖到書籤列，在已登入的 Facebook 先抓近期朋友與互動。完整歷史等 ZIP 到了，再用「更多 → 匯入封存」。解析都在你的瀏覽器完成，不會上傳。",
   },
   {
     id: "avatars",

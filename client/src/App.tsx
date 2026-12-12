@@ -14,6 +14,8 @@ import { SafeAreaTopScrim } from "./SafeAreaTopScrim";
 import { Tour, TOUR_STEPS, TOUR_STORAGE_KEY, type TourStepId } from "./Tour";
 import { api, type ApiResponse } from "./api";
 import { parseArchive, type ParsedDataset } from "./parseArchive";
+import { QUICK_BOOKMARKLET_HREF } from "./quickBookmarklet";
+import { parseQuickImport } from "./quickImport";
 import {
 DEMO_DATASET,
 DEMO_CLUSTERS,
@@ -1014,6 +1016,10 @@ function CanvasStage({
 export function App() {
   const queryClient = useQueryClient();
   const dataset = useQuery({ queryKey: ["dataset"], queryFn: () => api.getDataset({}) });
+  const sourceQuery = useQuery({
+    queryKey: ["datasetSource"],
+    queryFn: () => api.getDatasetSource({}),
+  });
   const realData = dataset.data;
   // Demo data lives only in the browser (demoData.ts) and is never stored;
   // "real" mode shows only what a real archive import produced.
@@ -1059,6 +1065,7 @@ export function App() {
     null,
   );
   const [showImport, setShowImport] = useState(false);
+  const [showQuick, setShowQuick] = useState(false);
   const [showAvatars, setShowAvatars] = useState(false);
   const [showWeights, setShowWeights] = useState(false);
   const [panelOpen, setPanelOpen] = useState(false);
@@ -1848,11 +1855,13 @@ export function App() {
       setView("graph");
       setPanelOpen(false);
       setShowImport(false);
+      setShowQuick(false);
       setShowAvatars(false);
       setShowWeights(false);
     } else {
       setPanelOpen(true);
-      setShowImport(id === "import");
+      setShowImport(false);
+      setShowQuick(id === "import");
       setShowAvatars(id === "avatars");
       setShowWeights(id === "weights");
     }
@@ -2095,6 +2104,15 @@ export function App() {
             <button
               type="button"
               className="btn-ghost px-3.5 py-1.5 text-sm"
+              aria-expanded={showQuick}
+              data-tour="quick"
+              onClick={() => setShowQuick((v) => !v)}
+            >
+              快速匯入
+            </button>
+            <button
+              type="button"
+              className="btn-ghost px-3.5 py-1.5 text-sm"
               aria-expanded={showImport}
               data-tour="import"
               onClick={() => setShowImport((v) => !v)}
@@ -2161,6 +2179,22 @@ export function App() {
           <div className="anim-fade mx-auto mt-2.5 w-full max-w-6xl">
             <div className="max-w-xl">
               <WeightsPanel weights={weights} onChange={setWeights} />
+            </div>
+          </div>
+        )}
+        {panelOpen && showQuick && (
+          <div className="anim-fade mx-auto mt-2.5 w-full max-w-6xl">
+            <div className="max-w-xl">
+              <QuickImportCard
+                hasData={realData?.hasData ?? false}
+                onImported={() => {
+                  invalidate();
+                  setMode("real");
+                  setShowQuick(false);
+                  setCursor(null);
+                  setSelected(null);
+                }}
+              />
             </div>
           </div>
         )}
@@ -2232,14 +2266,27 @@ export function App() {
           </div>
         )}
       </header>
+      {mode === "real" && sourceQuery.data?.kind === "quick" && (
+        <p className="shrink-0 border-b border-[var(--border)] bg-[#e7f3ff] px-3 py-2 text-center text-xs leading-relaxed text-[var(--text)] sm:text-sm">
+          近期預覽，不是完整歷史。次數只來自書籤抓到的畫面，可能遺漏或重複。官方匯出到了，用「更多 → 匯入封存」會取代這份預覽。
+        </p>
+      )}
 
       {/* Content area: fully below the header, never covered by it. */}
       <div className="relative min-h-0 flex-1 overflow-hidden">
         {isEmpty ? (
-          <NoDataState onImport={() => {
-            setPanelOpen(true);
-            setShowImport(true);
-          }} />
+          <NoDataState
+            onImport={() => {
+              setPanelOpen(true);
+              setShowImport(true);
+              setShowQuick(false);
+            }}
+            onQuick={() => {
+              setPanelOpen(true);
+              setShowQuick(true);
+              setShowImport(false);
+            }}
+          />
         ) : (
           <>
         {view === "graph" &&
@@ -2877,6 +2924,126 @@ function AvatarImportCard({
         </div>
       )}
       {result && <p className="mt-2 text-sm">{result}</p>}
+    </section>
+  );
+}
+
+function QuickImportCard({
+  hasData,
+  onImported,
+}: {
+  hasData: boolean;
+  onImported: () => void;
+}) {
+  const queryClient = useQueryClient();
+  const [error, setError] = useState("");
+  const [status, setStatus] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [replaceOk, setReplaceOk] = useState(false);
+
+  const onFile = async (file: File) => {
+    setError("");
+    setStatus("");
+    if (hasData && !replaceOk) {
+      setError("這會取代目前的「我的資料」。勾選確認後再選一次檔案。");
+      return;
+    }
+    setBusy(true);
+    try {
+      const parsed = parseQuickImport(JSON.parse(await file.text()));
+      await api.importDataset({
+        ownerName: parsed.ownerName,
+        friends: parsed.friends,
+        edges: parsed.edges,
+        posts: parsed.posts,
+      });
+      await api.setDatasetSource({
+        kind: "quick",
+        scrapedAt: parsed.scrapedAt,
+        note: "近期預覽",
+      });
+      let stored = 0;
+      const payload = parsed.avatars.flatMap((item) => {
+        const m = /^data:(image\/(?:jpeg|png|webp));base64,(.+)$/.exec(item.dataUrl);
+        if (!m || !m[1] || !m[2]) return [];
+        return [{
+          friendName: item.friendName,
+          mimeType: m[1] as "image/jpeg" | "image/png" | "image/webp",
+          dataBase64: m[2],
+        }];
+      });
+      for (let i = 0; i < payload.length; i += 40) {
+        const chunk = payload.slice(i, i + 40);
+        if (chunk.length === 0) continue;
+        const r = await api.importAvatars({ entries: chunk });
+        stored += r.stored;
+      }
+      queryClient.invalidateQueries({ queryKey: ["dataset"] });
+      queryClient.invalidateQueries({ queryKey: ["datasetSource"] });
+      queryClient.invalidateQueries({ queryKey: ["avatars"] });
+      setStatus(
+        `已匯入近期預覽：${parsed.friends.length} 位朋友、${parsed.eventCount} 筆通知、${parsed.posts.length} 則貼文、${stored} 張頭像。這不是完整歷史。`,
+      );
+      onImported();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <section className="rounded-[var(--radius)] border border-[var(--border)] bg-white p-4">
+      <h3 className="font-display text-base font-bold">快速匯入近期資料</h3>
+      <p className="mt-1.5 text-sm leading-relaxed text-[var(--dim)]">
+        官方匯出還沒到時，先在你自己登入的 Facebook 抓畫面上的朋友、通知和貼文回應。只留在這台瀏覽器，不是完整歷史。Facebook 改版可能抓不到。
+      </p>
+      <ol className="mt-2 list-decimal space-y-1 pl-5 text-sm leading-relaxed text-[var(--dim)]">
+        <li>
+          用電腦瀏覽器，把這個連結拖到書籤列：
+          <a
+            ref={(el) => {
+              if (el) el.setAttribute("href", QUICK_BOOKMARKLET_HREF);
+            }}
+            onClick={(e) => e.preventDefault()}
+            title="拖到書籤列，不要直接點"
+            className="mx-1 inline-block rounded-md bg-[var(--accent)] px-3 py-1 text-xs font-medium text-[var(--on-accent)]"
+          >
+            FB1000 快速匯入
+          </a>
+        </li>
+        <li>打開朋友清單、通知、你的個人檔案，各按一次書籤裡的「抓這一頁」。</li>
+        <li>按「下載 JSON」，回到這裡選 quick-import.json。</li>
+      </ol>
+      {hasData && (
+        <label className="mt-3 flex items-start gap-2 text-sm">
+          <input
+            type="checkbox"
+            checked={replaceOk}
+            onChange={(e) => setReplaceOk(e.target.checked)}
+          />
+          <span>我知道這會取代目前的「我的資料」。之後用官方 ZIP 匯入，會再改成完整歷史。</span>
+        </label>
+      )}
+      <label className="mt-3 inline-block cursor-pointer rounded-md border border-[var(--border)] px-4 py-1.5 text-sm">
+        {busy ? "匯入中…" : "選擇 quick-import.json"}
+        <input
+          type="file"
+          accept=".json,application/json"
+          className="hidden"
+          aria-label="選擇快速匯入檔"
+          disabled={busy}
+          onChange={(e) => {
+            const f = e.target.files?.[0];
+            e.target.value = "";
+            if (f) void onFile(f);
+          }}
+        />
+      </label>
+      {error && (
+        <p role="alert" className="mt-2 text-sm text-[var(--accent)]">{error}</p>
+      )}
+      {status && <p className="mt-2 text-sm">{status}</p>}
     </section>
   );
 }
@@ -5053,24 +5220,30 @@ function EmptyState({
   );
 }
 
-function NoDataState({ onImport }: { onImport: () => void }) {
+function NoDataState({
+  onImport,
+  onQuick,
+}: {
+  onImport: () => void;
+  onQuick: () => void;
+}) {
   return (
     <EmptyState
       title="暫無資料"
       hint={
         <>
-          尚未匯入封存。在 Facebook「設定 → 帳號管理中心 → 你的資訊和權限 →
-          匯出你的資訊」申請 JSON 匯出，下載 ZIP 後從「更多 → 匯入封存」選進來即可。
+          不必先等官方匯出。用「快速匯入」書籤先抓近期朋友與互動；完整歷史等 ZIP 到了，再從「更多 → 匯入封存」補上。
         </>
       }
       action={
-        <button
-          type="button"
-          className="btn-primary px-5 py-2 text-sm"
-          onClick={onImport}
-        >
-          匯入封存
-        </button>
+        <div className="flex flex-wrap justify-center gap-2">
+          <button type="button" className="btn-primary px-5 py-2 text-sm" onClick={onQuick}>
+            快速匯入
+          </button>
+          <button type="button" className="btn-ghost px-5 py-2 text-sm" onClick={onImport}>
+            匯入封存
+          </button>
+        </div>
       }
     />
   );

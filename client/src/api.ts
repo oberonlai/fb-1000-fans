@@ -221,17 +221,49 @@ const actions = {
       edges: args.edges.map((e) => ({ a: e.a, b: e.b, weight: e.weight })),
       posts,
     };
-    await serial(() => kvSet("dataset", dataset));
+    await serial(async () => {
+      await kvSet("dataset", dataset);
+      await kvSet("datasetSource", {
+        kind: "archive",
+        scrapedAt: null,
+        note: "",
+      });
+    });
     return { ok: true, friendCount: friends.length, totalEvents };
   },
 
   async clearDataset(_args: Record<string, never>): Promise<Ok> {
     await serial(async () => {
       await kvDelete("dataset");
+      await kvDelete("datasetSource");
       await run(AVATAR_STORE, "readwrite", (s) => {
         s.clear();
       });
     });
+    return OK;
+  },
+
+  async getDatasetSource(_args: Record<string, never>): Promise<{
+    kind: "archive" | "quick";
+    scrapedAt: number | null;
+    note: string;
+  } | null> {
+    return kvGet("datasetSource", null);
+  },
+
+  async setDatasetSource(raw: {
+    kind: "archive" | "quick";
+    scrapedAt: number | null;
+    note: string;
+  }): Promise<Ok> {
+    const args = z
+      .object({
+        kind: z.enum(["archive", "quick"]),
+        scrapedAt: z.number().int().nullable(),
+        note: z.string().max(200),
+      })
+      .parse(raw);
+    await serial(() => kvSet("datasetSource", args));
     return OK;
   },
 
@@ -491,13 +523,13 @@ function revokeUrl(name: string) {
 // ---------- public client ----------
 
 type Actions = typeof actions;
-type Reads = "getDataset" | "getAvatars" | "listCircles" | "listAutoCircleNames" | "getMemberships";
+type Reads = "getDataset" | "getDatasetSource" | "getAvatars" | "listCircles" | "listAutoCircleNames" | "getMemberships";
 
 // Same call style as before: `api.getDataset({})`. Mutations invalidate all
 // cached queries afterwards (the old server did this via ctx.invalidateQueries).
 function wrap<K extends keyof Actions>(name: K): Actions[K] {
   const fn = actions[name] as (a: never) => Promise<unknown>;
-  const isRead = (["getDataset", "getAvatars", "listCircles", "listAutoCircleNames", "getMemberships"] as Reads[]).includes(
+  const isRead = (["getDataset", "getDatasetSource", "getAvatars", "listCircles", "listAutoCircleNames", "getMemberships"] as Reads[]).includes(
     name as Reads,
   );
   return (async (args: never) => {
