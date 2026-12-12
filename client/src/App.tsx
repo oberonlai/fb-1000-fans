@@ -383,13 +383,19 @@ function usePhotoTick() {
   }, []);
 }
 
+function portraitUrlOf(name: string): string | null {
+  const canvas = avatarCache.get(name);
+  const url = canvas && (canvas as HTMLCanvasElement & { portraitUrl?: string }).portraitUrl;
+  return url || null;
+}
 function Avatar({ name, size = 36 }: { name: string; size?: number }) {
   usePhotoTick();
-  const photo = photoImageOf(name) ?? getAvatarImage(name);
-  if (photo) {
+  const src = photoImageOf(name)?.src || portraitUrlOf(name) || "";
+  if (!src) getAvatarImage(name);
+  if (src) {
     return (
       <img
-        src={photo.src}
+        src={src}
         alt=""
         aria-hidden
         className="shrink-0 rounded-full object-cover"
@@ -442,6 +448,7 @@ function demoPortrait(name: string): HTMLCanvasElement {
     const g = c.getContext("2d");
     if (!g) return;
     g.drawImage(img, 0, 0, 96, 96);
+    (c as HTMLCanvasElement & { portraitUrl?: string }).portraitUrl = c.toDataURL("image/png");
     photoListeners.forEach((fn) => fn());
   };
   img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
