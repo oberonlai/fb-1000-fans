@@ -1090,11 +1090,9 @@ export function App() {
   const [anchor, setAnchor] = useState<{ x: number; y: number; r: number } | null>(
     null,
   );
-  const [showImport, setShowImport] = useState(false);
-  const [showQuick, setShowQuick] = useState(false);
-  const [showAvatars, setShowAvatars] = useState(false);
-  const [showWeights, setShowWeights] = useState(false);
-  const [panelOpen, setPanelOpen] = useState(false);
+  const [settingsSection, setSettingsSection] = useState<
+    "data" | "weights" | "quick" | "import" | "avatars" | "backup" | "clear" | null
+  >(null);
   const [tourOpen, setTourOpen] = useState(false);
   const [tourStep, setTourStep] = useState(0);
 
@@ -1879,17 +1877,13 @@ export function App() {
     if (id === "demo") {
       setMode("demo");
       setView("graph");
-      setPanelOpen(false);
-      setShowImport(false);
-      setShowQuick(false);
-      setShowAvatars(false);
-      setShowWeights(false);
-    } else {
-      setPanelOpen(true);
-      setShowImport(false);
-      setShowQuick(false);
-      setShowAvatars(false);
-      setShowWeights(id === "weights");
+      setSettingsSection(null);
+    } else if (id === "import") {
+      setSettingsSection("quick");
+    } else if (id === "avatars") {
+      setSettingsSection("avatars");
+    } else if (id === "weights") {
+      setSettingsSection("weights");
     }
   }, [tourOpen, tourStep]);
 
@@ -2081,150 +2075,99 @@ export function App() {
           <button
             type="button"
             className="btn-ghost shrink-0 px-3.5 py-1 text-sm"
-            aria-expanded={panelOpen}
-            onClick={() => setPanelOpen((v) => !v)}
+            aria-expanded={settingsSection !== null}
+            onClick={() => setSettingsSection((current) => (current ? null : "data"))}
           >
-            更多
-            <svg
-              width="10"
-              height="10"
-              viewBox="0 0 10 10"
-              aria-hidden
-              className={`transition-transform duration-150 ${panelOpen ? "rotate-180" : ""}`}
-            >
-              <path
-                d="M2 3.5 L5 6.5 L8 3.5"
-                stroke="currentColor"
-                strokeWidth="1.5"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                fill="none"
-              />
-            </svg>
+            設定
           </button>
         </div>
-        {panelOpen && (
-          <div className="anim-fade mx-auto mt-2.5 flex w-full max-w-6xl flex-wrap items-center gap-2 border-t border-[var(--border)] pt-2.5">
-            <ModeToggle
-              mode={mode}
-              hasReal={realData?.hasData ?? false}
-              onChange={setMode}
-            />
-            <span aria-hidden className="mx-0.5 hidden h-5 w-px bg-[var(--border)] sm:block" />
-            <button
-              type="button"
-              className="btn-ghost px-3.5 py-1.5 text-sm"
-              aria-expanded={showWeights}
-              data-tour="weights"
-              onClick={() => setShowWeights((v) => !v)}
-            >
-              權重
-            </button>
-            <button
-              type="button"
-              className="btn-ghost px-3.5 py-1.5 text-sm"
-              aria-expanded={showQuick}
-              data-tour="quick"
-              onClick={() => {
-                setShowImport(false);
-                setShowAvatars(false);
-                setShowQuick((v) => !v);
-              }}
-            >
-              快速匯入
-            </button>
-            <button
-              type="button"
-              className="btn-ghost px-3.5 py-1.5 text-sm"
-              aria-expanded={showImport}
-              data-tour="import"
-              onClick={() => {
-                setShowQuick(false);
-                setShowAvatars(false);
-                setShowImport((v) => !v);
-              }}
-            >
-              匯入封存
-            </button>
-            <button
-              type="button"
-              className="btn-ghost px-3.5 py-1.5 text-sm"
-              aria-expanded={showAvatars}
-              data-tour="avatars"
-              onClick={() => {
-                setShowQuick(false);
-                setShowImport(false);
-                setShowAvatars((v) => !v);
-              }}
-            >
-              朋友頭像
-            </button>
-            <button
-              type="button"
-              className="btn-ghost px-3.5 py-1.5 text-sm"
-              onClick={handleExportBackup}
-            >
-              匯出備份
-            </button>
-            <label className="btn-ghost min-h-8 px-3.5 py-1.5 text-sm">
-              匯入備份
-              <input
-                type="file"
-                accept=".json,application/json"
-                className="hidden"
-                aria-label="匯入備份檔"
-                onChange={(e) => {
-                  const f = e.target.files?.[0];
-                  e.target.value = "";
-                  if (f) void handleBackupFile(f);
-                }}
+      </header>
+      {settingsSection && (
+        <SettingsDialog
+          section={settingsSection === "clear" && mode !== "real" ? "data" : settingsSection}
+          onSection={(next) => setSettingsSection(next)}
+          onClose={() => setSettingsSection(null)}
+          showClear={mode === "real"}
+        >
+          {settingsSection === "data" && (
+            <div className="space-y-3">
+              <ModeToggle
+                mode={mode}
+                hasReal={realData?.hasData ?? false}
+                onChange={setMode}
               />
-            </label>
-            {mode === "real" &&
-              (confirmClear ? (
-                <button
-                  type="button"
-                  className="btn-primary px-3.5 py-1.5 text-sm"
-                  onClick={() => {
-                    clear.mutate();
-                    setConfirmClear(false);
-                    setSelected(null);
-                    setCursor(null);
-                  }}
-                >
-                  確定清除？
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  className="btn-ghost px-3.5 py-1.5 text-sm text-[var(--dim)]"
-                  disabled={isEmpty}
-                  onClick={() => setConfirmClear(true)}
-                >
-                  清除
-                </button>
-              ))}
-          </div>
-        )}
-        {panelOpen && showWeights && (
-          <div className="anim-fade mx-auto mt-2.5 w-full max-w-6xl">
-            <div className="max-w-xl">
-              <WeightsPanel weights={weights} onChange={setWeights} />
+              <p className="text-sm leading-relaxed text-[var(--dim)]">
+                示範是虛構資料，可以先看版面。我的資料只存在這台瀏覽器，換裝置要再匯入。
+              </p>
             </div>
-          </div>
-        )}
-
-        {(pendingBackup || backupNote) && (
-          <div className="anim-fade mx-auto mt-2.5 w-full max-w-6xl">
-            <div className="max-w-xl rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface)] p-3.5 text-sm">
+          )}
+          {settingsSection === "weights" && (
+            <WeightsPanel weights={weights} onChange={setWeights} />
+          )}
+          {settingsSection === "quick" && (
+            <QuickImportCard
+              hasData={realData?.hasData ?? false}
+              onImported={() => {
+                invalidate();
+                setMode("real");
+                setCursor(null);
+                setSelected(null);
+              }}
+            />
+          )}
+          {settingsSection === "import" && (
+            <ImportCard
+              onImported={() => {
+                invalidate();
+                setMode("real");
+                setSettingsSection(null);
+                setCursor(null);
+                setSelected(null);
+              }}
+            />
+          )}
+          {settingsSection === "avatars" && (
+            <AvatarImportCard
+              friends={data.friends.map((f) => ({
+                name: f.name,
+                profileUrl: f.profileUrl ?? null,
+              }))}
+              isDemo={mode === "demo"}
+              onImported={() =>
+                queryClient.invalidateQueries({ queryKey: ["avatars"] })
+              }
+            />
+          )}
+          {settingsSection === "backup" && (
+            <div className="space-y-3 text-sm">
+              <p className="leading-relaxed text-[var(--dim)]">
+                備份只含圈子命名、自訂群組、圈子歸屬和權重，不含 Facebook 互動統計。
+              </p>
+              <div className="flex flex-wrap gap-2">
+                <button type="button" className="btn-ghost px-3.5 py-1.5" onClick={handleExportBackup}>
+                  匯出備份
+                </button>
+                <label className="btn-ghost min-h-8 px-3.5 py-1.5">
+                  匯入備份
+                  <input
+                    type="file"
+                    accept=".json,application/json"
+                    className="hidden"
+                    aria-label="匯入備份檔"
+                    onChange={(e) => {
+                      const f = e.target.files?.[0];
+                      e.target.value = "";
+                      if (f) void handleBackupFile(f);
+                    }}
+                  />
+                </label>
+              </div>
               {pendingBackup ? (
-                <>
+                <div className="rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface)] p-3.5">
                   <p className="leading-relaxed">
-                    備份內容：自訂群組 {pendingBackup.manualCircles.length}{" "}
-                    個、圈子命名{" "}
+                    備份內容：自訂群組 {pendingBackup.manualCircles.length} 個、圈子命名{" "}
                     {Object.keys(pendingBackup.autoCircleNames).length} 個、
-                    {Object.keys(pendingBackup.memberships).length}{" "}
-                    位朋友的圈子歸屬與權重設定。還原會覆蓋目前的修改。
+                    {Object.keys(pendingBackup.memberships).length} 位朋友的圈子歸屬與權重設定。還原會覆蓋目前的修改。
                   </p>
                   <div className="mt-2.5 flex gap-2">
                     <button
@@ -2243,57 +2186,47 @@ export function App() {
                       取消
                     </button>
                   </div>
-                </>
+                </div>
               ) : (
-                <p className="text-[var(--dim)]">{backupNote}</p>
+                backupNote && <p className="text-[var(--dim)]">{backupNote}</p>
               )}
             </div>
-          </div>
-        )}
-      </header>
-      {showQuick && (
-        <SettingsModal title="快速匯入" onClose={() => setShowQuick(false)}>
-          <QuickImportCard
-            hasData={realData?.hasData ?? false}
-            onImported={() => {
-              invalidate();
-              setMode("real");
-              setCursor(null);
-              setSelected(null);
-            }}
-          />
-        </SettingsModal>
-      )}
-      {showImport && (
-        <SettingsModal title="匯入封存" onClose={() => setShowImport(false)}>
-          <ImportCard
-            onImported={() => {
-              invalidate();
-              setMode("real");
-              setShowImport(false);
-              setCursor(null);
-              setSelected(null);
-            }}
-          />
-        </SettingsModal>
-      )}
-      {showAvatars && (
-        <SettingsModal title="朋友頭像" onClose={() => setShowAvatars(false)}>
-          <AvatarImportCard
-            friends={data.friends.map((f) => ({
-              name: f.name,
-              profileUrl: f.profileUrl ?? null,
-            }))}
-            isDemo={mode === "demo"}
-            onImported={() =>
-              queryClient.invalidateQueries({ queryKey: ["avatars"] })
-            }
-          />
-        </SettingsModal>
+          )}
+          {settingsSection === "clear" && mode === "real" && (
+            <div className="space-y-3 text-sm">
+              <p className="leading-relaxed text-[var(--dim)]">
+                清除這台瀏覽器裡的「我的資料」、頭像和圈子修改。示範資料不受影響。
+              </p>
+              {confirmClear ? (
+                <button
+                  type="button"
+                  className="btn-primary px-3.5 py-1.5"
+                  onClick={() => {
+                    clear.mutate();
+                    setConfirmClear(false);
+                    setSelected(null);
+                    setCursor(null);
+                  }}
+                >
+                  確定清除？
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  className="btn-ghost px-3.5 py-1.5 text-[var(--dim)]"
+                  disabled={isEmpty}
+                  onClick={() => setConfirmClear(true)}
+                >
+                  清除我的資料
+                </button>
+              )}
+            </div>
+          )}
+        </SettingsDialog>
       )}
       {mode === "real" && sourceQuery.data?.kind === "quick" && (
         <p className="shrink-0 border-b border-[var(--border)] bg-[#e7f3ff] px-3 py-2 text-center text-xs leading-relaxed text-[var(--text)] sm:text-sm">
-          近期預覽，不是完整歷史。這是 Muse 下載的近期匯出，可能不完整。官方匯出到了，用「更多 → 匯入封存」會取代這份預覽。
+          近期預覽，不是完整歷史。這是 Muse 下載的近期匯出，可能不完整。官方匯出到了，用「設定 → 匯入封存」會取代這份預覽。
         </p>
       )}
 
@@ -2301,16 +2234,8 @@ export function App() {
       <div className="relative min-h-0 flex-1 overflow-hidden">
         {isEmpty ? (
           <NoDataState
-            onImport={() => {
-              setPanelOpen(true);
-              setShowImport(true);
-              setShowQuick(false);
-            }}
-            onQuick={() => {
-              setPanelOpen(true);
-              setShowQuick(true);
-              setShowImport(false);
-            }}
+            onImport={() => setSettingsSection("import")}
+            onQuick={() => setSettingsSection("quick")}
           />
         ) : (
           <>
@@ -2953,16 +2878,40 @@ function AvatarImportCard({
   );
 }
 
-function SettingsModal({
-  title,
+const SETTINGS_ITEMS = [
+  ["data", "資料"],
+  ["weights", "權重"],
+  ["quick", "快速匯入"],
+  ["import", "匯入封存"],
+  ["avatars", "朋友頭像"],
+  ["backup", "備份"],
+  ["clear", "清除"],
+] as const;
+
+type SettingsSection = (typeof SETTINGS_ITEMS)[number][0];
+
+const SETTINGS_TOUR: Partial<Record<SettingsSection, string>> = {
+  weights: "weights",
+  quick: "quick",
+  import: "import",
+  avatars: "avatars",
+};
+
+function SettingsDialog({
+  section,
+  onSection,
   onClose,
+  showClear,
   children,
 }: {
-  title: string;
+  section: SettingsSection;
+  onSection: (section: SettingsSection) => void;
   onClose: () => void;
+  showClear: boolean;
   children: ReactNode;
 }) {
   const closeRef = useRef<HTMLButtonElement>(null);
+  const title = SETTINGS_ITEMS.find(([id]) => id === section)?.[1] ?? "設定";
   useEffect(() => {
     closeRef.current?.focus();
     const onKey = (e: KeyboardEvent) => {
@@ -2971,6 +2920,7 @@ function SettingsModal({
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose]);
+  const items = SETTINGS_ITEMS.filter(([id]) => showClear || id !== "clear");
   return createPortal(
     <div
       className="anim-fade fixed inset-0 z-50 flex items-end justify-center bg-[#050505]/45 p-2 backdrop-blur-[2px] sm:items-center sm:p-6"
@@ -2979,23 +2929,46 @@ function SettingsModal({
       <div
         role="dialog"
         aria-modal="true"
-        aria-label={title}
-        className="anim-rise flex max-h-full w-full max-w-xl flex-col overflow-hidden rounded-[var(--radius)] border border-[var(--border)] bg-white text-[var(--text)] shadow-2xl"
+        aria-label="設定"
+        className="anim-rise flex h-[min(680px,100%)] w-full max-w-4xl flex-col overflow-hidden rounded-[var(--radius)] border border-[var(--border)] bg-white text-[var(--text)] shadow-2xl sm:flex-row"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex shrink-0 items-center gap-3 border-b border-[var(--border)] px-4 py-3">
-          <h2 className="min-w-0 flex-1 font-display text-lg font-bold">{title}</h2>
-          <button
-            ref={closeRef}
-            type="button"
-            aria-label={`關閉${title}`}
-            className="btn-icon h-9 w-9"
-            onClick={onClose}
-          >
-            <CloseIcon />
-          </button>
+        <nav
+          aria-label="設定選項"
+          className="flex shrink-0 gap-1 overflow-x-auto border-b border-[var(--border)] bg-[var(--surface)] p-2 sm:w-44 sm:flex-col sm:overflow-y-auto sm:border-b-0 sm:border-r"
+        >
+          {items.map(([id, label]) => (
+            <button
+              key={id}
+              type="button"
+              data-tour={SETTINGS_TOUR[id]}
+              aria-current={section === id ? "page" : undefined}
+              className={`shrink-0 rounded-lg px-3 py-2 text-left text-sm sm:w-full ${
+                section === id
+                  ? "bg-white font-medium shadow-sm"
+                  : "text-[var(--dim)] hover:bg-white/70"
+              }`}
+              onClick={() => onSection(id)}
+            >
+              {label}
+            </button>
+          ))}
+        </nav>
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+          <div className="flex shrink-0 items-center gap-3 border-b border-[var(--border)] px-5 py-4">
+            <h2 className="min-w-0 flex-1 font-display text-xl font-bold">{title}</h2>
+            <button
+              ref={closeRef}
+              type="button"
+              aria-label="關閉設定"
+              className="btn-icon h-9 w-9"
+              onClick={onClose}
+            >
+              <CloseIcon />
+            </button>
+          </div>
+          <div className="min-h-0 flex-1 overflow-y-auto px-5 py-5">{children}</div>
         </div>
-        <div className="min-h-0 flex-1 overflow-y-auto p-4">{children}</div>
       </div>
     </div>,
     document.body,
