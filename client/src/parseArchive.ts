@@ -68,15 +68,20 @@ function monthIdxOfMs(ms: number): number {
   return year * 12 + (month - 1);
 }
 
-// Facebook archives famously double-encode non-ASCII names (UTF-8 bytes read
-// as Latin-1). Repair only when the byte reinterpretation is valid UTF-8.
+// Official Facebook archives sometimes store UTF-8 names as if each byte were
+// a Latin-1 character. Repair only that case. A name that already contains a
+// character above U+00FF is real Unicode and must be kept; truncating it to
+// one byte turns names such as 周振驊 into "h/J".
 function fixName(raw: string): string {
   const s = raw.trim();
   if (!s || !/[^\u0000-\u007f]/.test(s)) return s;
+  for (let i = 0; i < s.length; i++) {
+    if (s.charCodeAt(i) > 0xff) return s;
+  }
   try {
-    const bytes = Uint8Array.from(s, (c) => c.charCodeAt(0) & 0xff);
+    const bytes = Uint8Array.from(s, (c) => c.charCodeAt(0));
     const decoded = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
-    if (decoded !== s) return decoded.trim();
+    if (decoded !== s && !decoded.includes("\uFFFD")) return decoded.trim();
   } catch {
     // Not mojibake — keep the original.
   }
