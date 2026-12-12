@@ -3558,6 +3558,139 @@ function inRect(
   return x + r >= rect.minX && x - r <= rect.maxX && y + r >= rect.minY && y - r <= rect.maxY;
 }
 
+type ScreenCircle = { x: number; y: number; r: number };
+type ScreenRect = { x: number; y: number; w: number; h: number };
+
+function plateHitsCircle(
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  c: ScreenCircle,
+): boolean {
+  const nx = Math.max(x, Math.min(c.x, x + w));
+  const ny = Math.max(y, Math.min(c.y, y + h));
+  return (nx - c.x) ** 2 + (ny - c.y) ** 2 < c.r * c.r;
+}
+
+function plateHitsRect(
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  r: ScreenRect,
+): boolean {
+  return !(
+    x + w <= r.x ||
+    r.x + r.w <= x ||
+    y + h <= r.y ||
+    r.y + r.h <= y
+  );
+}
+
+// Hover name plates sit on top of every avatar, and prefer a side that
+// does not cover a neighbour. Crowded spots still draw last so the
+// text is never hidden under a head or a count badge.
+function placeNamePlate(
+  sx: number,
+  sy: number,
+  sr: number,
+  pw: number,
+  ph: number,
+  cw: number,
+  ch: number,
+  circles: ScreenCircle[],
+  rects: ScreenRect[],
+): { px: number; py: number } {
+  const gap = 8;
+  const raw: [number, number][] = [
+    [sx - pw / 2, sy + sr + gap],
+    [sx - pw / 2, sy - sr - ph - gap],
+    [sx + sr + gap, sy - ph / 2],
+    [sx - sr - pw - gap, sy - ph / 2],
+    [sx + sr * 0.6, sy + sr + gap],
+    [sx - pw - sr * 0.6, sy + sr + gap],
+    [sx + sr * 0.6, sy - sr - ph - gap],
+    [sx - pw - sr * 0.6, sy - sr - ph - gap],
+  ];
+  let best = { px: 4, py: 4 };
+  let bestScore = Infinity;
+  raw.forEach(([ox, oy], i) => {
+    const px = Math.max(4, Math.min(ox, Math.max(4, cw - pw - 4)));
+    const py = Math.max(4, Math.min(oy, Math.max(4, ch - ph - 4)));
+    let hits = 0;
+    for (const c of circles) {
+      if (plateHitsCircle(px, py, pw, ph, c)) hits++;
+    }
+    for (const r of rects) {
+      if (plateHitsRect(px, py, pw, ph, r)) hits++;
+    }
+    const score = hits * 1000 + (Math.abs(px - ox) + Math.abs(py - oy)) * 3 + i;
+    if (score < bestScore) {
+      bestScore = score;
+      best = { px: Math.round(px), py: Math.round(py) };
+    }
+    if (hits === 0 && px === ox && py === oy) return;
+  });
+  return best;
+}
+
+function drawNamePlate(
+  ctx: CanvasRenderingContext2D,
+  name: string,
+  sub: string,
+  sx: number,
+  sy: number,
+  sr: number,
+  nameColor: string,
+  circles: ScreenCircle[],
+  rects: ScreenRect[],
+): ScreenRect {
+  ctx.save();
+  ctx.globalAlpha = 1;
+  ctx.font = "700 12.5px 'Noto Sans TC', system-ui, sans-serif";
+  const nameW = ctx.measureText(name).width;
+  ctx.font = "500 11px 'Noto Sans TC', system-ui, sans-serif";
+  const subW = ctx.measureText(sub).width;
+  const pw = Math.ceil(Math.max(nameW, subW) + 18);
+  const ph = 40;
+  const { px, py } = placeNamePlate(
+    sx,
+    sy,
+    sr,
+    pw,
+    ph,
+    ctx.canvas.clientWidth,
+    ctx.canvas.clientHeight,
+    circles,
+    rects,
+  );
+  ctx.beginPath();
+  ctx.roundRect(px, py, pw, ph, 9);
+  ctx.fillStyle = "#ffffff";
+  ctx.shadowColor = "rgba(29,36,54,0.28)";
+  ctx.shadowBlur = 10;
+  ctx.shadowOffsetY = 2;
+  ctx.fill();
+  ctx.shadowColor = "transparent";
+  ctx.shadowBlur = 0;
+  ctx.shadowOffsetY = 0;
+  ctx.strokeStyle = "rgba(180,188,208,0.95)";
+  ctx.lineWidth = 1;
+  ctx.stroke();
+  ctx.textAlign = "center";
+  ctx.textBaseline = "top";
+  ctx.font = "700 12.5px 'Noto Sans TC', system-ui, sans-serif";
+  ctx.fillStyle = nameColor;
+  ctx.fillText(name, px + pw / 2, py + 5);
+  ctx.font = "500 11px 'Noto Sans TC', system-ui, sans-serif";
+  ctx.fillStyle = "#65676b";
+  ctx.fillText(sub, px + pw / 2, py + 21);
+  ctx.restore();
+  return { x: px, y: py, w: pw, h: ph };
+}
+
+
 // Spatial index for hit-testing: bucket nodes into grid cells once,
 // then a pick query only inspects the cells overlapped by the search
 // radius instead of scanning every node.
@@ -4718,6 +4851,15 @@ function GraphCanvas({
       }
       ctx.textAlign = "center";
       ctx.textBaseline = "top";
+      const labelNodes: {
+        name: string;
+        sx: number;
+        sy: number;
+        sr: number;
+        count: number;
+        isSel: boolean;
+      }[] = [];
+      const badges: ScreenCircle[] = [];
       for (const n of nodes) {
         if (!inRect(n.x, n.y, n.r + 4, rect)) continue;
         const isSel = selected === n.name;
@@ -4730,6 +4872,7 @@ function GraphCanvas({
         if (!playing && count > 0 && sr >= 14 && (!isCrowd || n.rank < 200)) {
           const bx = sx + sr * 0.74;
           const by = sy - sr * 0.74;
+          badges.push({ x: bx, y: by, r: 12 });
           ctx.save();
           ctx.globalAlpha = alpha;
           ctx.beginPath();
@@ -4751,6 +4894,7 @@ function GraphCanvas({
           shown.forEach((sc, i) => {
             const dx = sx + (i - (shown.length - 1) / 2) * 11;
             const dy = sy + sr * 0.82;
+            badges.push({ x: dx, y: dy, r: 7 });
             ctx.save();
             ctx.globalAlpha = alpha;
             ctx.beginPath();
@@ -4764,44 +4908,42 @@ function GraphCanvas({
           });
         }
         if (isSel || isHov) {
-          ctx.save();
-          ctx.globalAlpha = Math.max(n.alpha, 0.94);
-          const sub = `共同朋友 ${count} 位`;
-          ctx.font = "700 12.5px 'Noto Sans TC', system-ui, sans-serif";
-          const nameW = ctx.measureText(n.name).width;
-          ctx.font = "500 11px 'Noto Sans TC', system-ui, sans-serif";
-          const subW = ctx.measureText(sub).width;
-          const pw = Math.max(nameW, subW) + 18;
-          const ph = 40;
-          let px = sx - pw / 2;
-          let py = sy + sr + 3;
-          const cw = ctx.canvas.clientWidth;
-          const ch = ctx.canvas.clientHeight;
-          px = Math.round(Math.max(4, Math.min(px, cw - pw - 4)));
-          if (py + ph > ch - 4) py = sy - sr - ph - 3;
-          py = Math.round(py);
-          ctx.beginPath();
-          ctx.roundRect(px, py, pw, ph, 9);
-          ctx.fillStyle = "rgba(255,255,255,0.96)";
-          ctx.shadowColor = "rgba(29,36,54,0.22)";
-          ctx.shadowBlur = 8;
-          ctx.shadowOffsetY = 2;
-          ctx.fill();
-          ctx.shadowColor = "transparent";
-          ctx.shadowBlur = 0;
-          ctx.shadowOffsetY = 0;
-          ctx.strokeStyle = "rgba(180,188,208,0.9)";
-          ctx.lineWidth = 1;
-          ctx.stroke();
-          ctx.textAlign = "center";
-          ctx.textBaseline = "top";
-          ctx.font = "700 12.5px 'Noto Sans TC', system-ui, sans-serif";
-          ctx.fillStyle = isSel ? "#1877f2" : "#050505";
-          ctx.fillText(n.name, px + pw / 2, py + 5);
-          ctx.font = "500 11px 'Noto Sans TC', system-ui, sans-serif";
-          ctx.fillStyle = "#65676b";
-          ctx.fillText(sub, px + pw / 2, py + 21);
-          ctx.restore();
+          labelNodes.push({ name: n.name, sx, sy, sr, count, isSel });
+        }
+      }
+      if (labelNodes.length > 0) {
+        const circles: ScreenCircle[] = [];
+        for (const n of nodes) {
+          if (!inRect(n.x, n.y, n.r + 4, rect)) continue;
+          circles.push({
+            x: n.x * t.scale + t.tx,
+            y: n.y * t.scale + t.ty,
+            r: n.r * t.scale + 3,
+          });
+        }
+        const taken: ScreenRect[] = pills.map((pill) => ({
+          x: pill.x,
+          y: pill.y,
+          w: pill.w,
+          h,
+        }));
+        for (const item of labelNodes) {
+          const blocked = circles.filter(
+            (c) => Math.hypot(c.x - item.sx, c.y - item.sy) > 1,
+          );
+          blocked.push(...badges);
+          const plate = drawNamePlate(
+            ctx,
+            item.name,
+            `共同朋友 ${item.count} 位`,
+            item.sx,
+            item.sy,
+            item.sr,
+            item.isSel ? "#1877f2" : "#050505",
+            blocked,
+            taken,
+          );
+          taken.push(plate);
         }
       }
     },
@@ -5085,54 +5227,40 @@ function BubbleCanvas({
       );
       // Full names appear ONLY for the hovered / selected bubble — the
       // rest show just the avatar (initial), keeping the chart clean.
+      // Drawn last, and shifted off neighbouring bubbles so the plate
+      // is neither covered nor covering a neighbour.
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.textAlign = "center";
       ctx.textBaseline = "top";
-      for (const n of placed) {
-        const isSel = selected === n.name;
-        const isHov = hovered === n.name;
-        if (!isSel && !isHov) continue;
-        const sr = n.r * t.scale;
-        const sx = n.x * t.scale + t.tx;
-        const sy = n.y * t.scale + t.ty;
-        const scoreText = `${Math.round(n.score).toLocaleString()} 分`;
-        ctx.save();
-        ctx.globalAlpha = n.alpha;
-        // Tooltip plate: white translucent card with border + soft
-        // shadow behind the name, so it never sits raw on the bubbles.
-        ctx.font = "700 12.5px 'Noto Sans TC', system-ui, sans-serif";
-        const wName = ctx.measureText(n.name).width;
-        ctx.font = "500 11px 'Noto Sans TC', system-ui, sans-serif";
-        const wScore = ctx.measureText(scoreText).width;
-        const pw = Math.max(wName, wScore) + 18;
-        const ph = 42;
-        let px = sx - pw / 2;
-        let py = sy + sr + 3;
-        const cw = ctx.canvas.clientWidth;
-        const ch = ctx.canvas.clientHeight;
-        px = Math.round(Math.max(4, Math.min(px, cw - pw - 4)));
-        if (py + ph > ch - 4) py = sy - sr - ph - 3;
-        py = Math.round(py);
-        ctx.beginPath();
-        ctx.roundRect(px, py, pw, ph, 9);
-        ctx.fillStyle = "rgba(255,255,255,0.94)";
-        ctx.shadowColor = "rgba(29,36,54,0.25)";
-        ctx.shadowBlur = 8;
-        ctx.shadowOffsetY = 2;
-        ctx.fill();
-        ctx.shadowColor = "transparent";
-        ctx.shadowBlur = 0;
-        ctx.shadowOffsetY = 0;
-        ctx.strokeStyle = "rgba(180,188,208,0.9)";
-        ctx.lineWidth = 1;
-        ctx.stroke();
-        ctx.font = "700 12.5px 'Noto Sans TC', system-ui, sans-serif";
-        ctx.fillStyle = isSel ? "#1877f2" : "#050505";
-        ctx.fillText(n.name, px + pw / 2, py + 5);
-        ctx.font = "500 11px 'Noto Sans TC', system-ui, sans-serif";
-        ctx.fillStyle = "#65676b";
-        ctx.fillText(scoreText, px + pw / 2, py + 22);
-        ctx.restore();
+      const bubbleLabels = placed.filter(
+        (n) => selected === n.name || hovered === n.name,
+      );
+      if (bubbleLabels.length > 0) {
+        const circles: ScreenCircle[] = placed.map((n) => ({
+          x: n.x * t.scale + t.tx,
+          y: n.y * t.scale + t.ty,
+          r: n.r * t.scale + 3,
+        }));
+        const taken: ScreenRect[] = [];
+        for (const n of bubbleLabels) {
+          const sx = n.x * t.scale + t.tx;
+          const sy = n.y * t.scale + t.ty;
+          const blocked = circles.filter(
+            (c) => Math.hypot(c.x - sx, c.y - sy) > 1,
+          );
+          const plate = drawNamePlate(
+            ctx,
+            n.name,
+            `${Math.round(n.score).toLocaleString()} 分`,
+            sx,
+            sy,
+            n.r * t.scale,
+            selected === n.name ? "#1877f2" : "#050505",
+            blocked,
+            taken,
+          );
+          taken.push(plate);
+        }
       }
     },
     [placed, selected, hovered, communityOf],
