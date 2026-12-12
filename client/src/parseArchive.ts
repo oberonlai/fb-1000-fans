@@ -105,7 +105,8 @@ function profileUrlOf(rec: Record<string, unknown>): string | null {
     rec["profile_url"] ?? rec["profileUrl"] ?? rec["url"] ?? rec["href"] ?? rec["link"],
   ).trim();
   if (rawUrl && /facebook\.com\//i.test(rawUrl)) {
-    return rawUrl.startsWith("http") ? rawUrl : `https://${rawUrl.replace(/^\/+/, "")}`;
+    const absolute = rawUrl.startsWith("http") ? rawUrl : `https://${rawUrl.replace(/^\/+/, "")}`;
+    return absolute.replace(/^https?:\/\/(?:www\.)?facebook\.com\//i, "https://www.facebook.com/");
   }
   const username = str(rec["username"] ?? rec["vanity"] ?? rec["screen_name"]).trim();
   if (/^[A-Za-z0-9.]{3,64}$/.test(username)) {
@@ -286,6 +287,24 @@ export async function parseArchive(
     }
     if (/comment|reaction|like|posts_and_comments/.test(base)) {
       activityFiles.push(file);
+      continue;
+    }
+    if (base === "_quick_import_metadata.json") {
+      try {
+        const root = asRecord(JSON.parse(await file.read()));
+        const lists = [
+          ...asArray(root?.["friends_source_partial"]),
+          ...asArray(root?.["interactions_source_aggregate"]),
+        ];
+        for (const item of lists) {
+          const rec = asRecord(item);
+          if (!rec) continue;
+          const name = str(rec["name"]);
+          agg.ensureFriend(name);
+          agg.setProfileUrl(name, profileUrlOf(rec));
+        }
+        stats.filesRead++;
+      } catch { /* metadata is optional */ }
       continue;
     }
     if (/^(friends|friends_and_followers|followers)(_\d+)?\.json$/.test(base) || base === "friends.json") {

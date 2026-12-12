@@ -8216,7 +8216,21 @@ function FriendDetail({
         <div className="flex min-w-0 flex-1 items-start gap-3">
           <Avatar name={name} size={44} />
           <div className="min-w-0 flex-1">
-            <h2 className="truncate font-display text-xl font-bold">{name}</h2>
+            <div className="flex min-w-0 items-center gap-2">
+              <h2 className="truncate font-display text-xl font-bold">{name}</h2>
+              {profileUrl ? (
+                <a
+                  href={profileUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="shrink-0 text-sm font-medium text-[var(--accent)] underline-offset-2 hover:underline"
+                >
+                  個人頁
+                </a>
+              ) : (
+                <span className="shrink-0 text-xs text-[var(--dim)]">無個人頁</span>
+              )}
+            </div>
             <p className="text-sm tabular-nums text-[var(--dim)]">
               第 {rank} 名 · {Math.round(scored.score).toLocaleString()} 分
             </p>
@@ -8296,20 +8310,6 @@ function FriendDetail({
                   ))}
               </select>
             </div>
-            {profileUrl ? (
-              <a
-                href={profileUrl}
-                target="_blank"
-                rel="noreferrer"
-                className="mt-1.5 inline-block text-sm font-medium text-[var(--accent)] underline-offset-2 hover:underline"
-              >
-                前往個人頁 ↗
-              </a>
-            ) : isDemo ? (
-              <p className="mt-1 text-xs text-[var(--dim)]">
-                示範資料・無個人頁連結
-              </p>
-            ) : null}
           </div>
         </div>
         {!hideClose && (
