@@ -4765,13 +4765,42 @@ function GraphCanvas({
         }
         if (isSel || isHov) {
           ctx.save();
-          ctx.globalAlpha = n.alpha;
+          ctx.globalAlpha = Math.max(n.alpha, 0.94);
+          const sub = `共同朋友 ${count} 位`;
+          ctx.font = "700 12.5px 'Noto Sans TC', system-ui, sans-serif";
+          const nameW = ctx.measureText(n.name).width;
+          ctx.font = "500 11px 'Noto Sans TC', system-ui, sans-serif";
+          const subW = ctx.measureText(sub).width;
+          const pw = Math.max(nameW, subW) + 18;
+          const ph = 40;
+          let px = sx - pw / 2;
+          let py = sy + sr + 3;
+          const cw = ctx.canvas.clientWidth;
+          const ch = ctx.canvas.clientHeight;
+          px = Math.round(Math.max(4, Math.min(px, cw - pw - 4)));
+          if (py + ph > ch - 4) py = sy - sr - ph - 3;
+          py = Math.round(py);
+          ctx.beginPath();
+          ctx.roundRect(px, py, pw, ph, 9);
+          ctx.fillStyle = "rgba(255,255,255,0.96)";
+          ctx.shadowColor = "rgba(29,36,54,0.22)";
+          ctx.shadowBlur = 8;
+          ctx.shadowOffsetY = 2;
+          ctx.fill();
+          ctx.shadowColor = "transparent";
+          ctx.shadowBlur = 0;
+          ctx.shadowOffsetY = 0;
+          ctx.strokeStyle = "rgba(180,188,208,0.9)";
+          ctx.lineWidth = 1;
+          ctx.stroke();
+          ctx.textAlign = "center";
+          ctx.textBaseline = "top";
           ctx.font = "700 12.5px 'Noto Sans TC', system-ui, sans-serif";
           ctx.fillStyle = isSel ? "#1877f2" : "#050505";
-          ctx.fillText(n.name, sx, sy + sr + 4);
+          ctx.fillText(n.name, px + pw / 2, py + 5);
           ctx.font = "500 11px 'Noto Sans TC', system-ui, sans-serif";
           ctx.fillStyle = "#65676b";
-          ctx.fillText(`共同朋友 ${count} 位`, sx, sy + sr + 20);
+          ctx.fillText(sub, px + pw / 2, py + 21);
           ctx.restore();
         }
       }
