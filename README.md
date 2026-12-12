@@ -156,3 +156,11 @@ bun run typecheck   # client + server 型別檢查
 - Facebook 封存 ZIP **只在你的瀏覽器本機解析**，原始檔案不離開你的裝置；系統只保存彙總統計（每位朋友每月各類互動次數）、朋友清單資訊與你自己的貼文文字，**不保存、不顯示任何訊息原文**。
 - Bookmarklet 只在你自己登入的 Facebook 朋友頁執行，擷取結果只下載成你本機的 `avatars.json`，不回傳任何網站。
 - 示範資料為純虛構，與真實資料完全分開存放與標示。
+
+## Cloudflare Workers
+
+This project builds to a static site served by a Cloudflare Workers assets-only Worker (`wrangler.jsonc`, name `fb-1000-fans`, directory `./dist`, SPA fallback).
+
+- Build: `npm install && npm run build` → output in `./dist` (`npm run typecheck` for types).
+- Data stays in the browser: the archive is parsed locally and everything (dataset, avatars, circles) is stored in the visitor's IndexedDB. No Facebook data is sent to any server, D1, KV or API.
+- Deploy is not done yet: nothing has been deployed and no Cloudflare account or secrets are configured. `server/` and `drizzle/` are kept for reference but are not part of the build.
