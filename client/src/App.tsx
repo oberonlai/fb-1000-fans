@@ -2010,11 +2010,6 @@ export function App() {
           <span className="logo-wordmark min-w-0 truncate text-[22px] sm:text-[26px]">
             Friends-1000
           </span>
-          {mode === "demo" && (
-            <span className="shrink-0 rounded-md bg-[var(--accent)] px-2 py-0.5 text-[11px] font-bold leading-4 text-white">
-              示範資料
-            </span>
-          )}
           <span className="hidden shrink-0 text-xs tabular-nums text-[var(--dim)] sm:inline">
             {isEmpty
               ? "暫無資料"
