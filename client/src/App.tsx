@@ -12,6 +12,7 @@ import { createPortal } from "react-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { SafeAreaTopScrim } from "./SafeAreaTopScrim";
 import { Tour, TOUR_STEPS, TOUR_STORAGE_KEY, type TourStepId } from "./Tour";
+import { CirclesBoard } from "./CirclesBoard";
 import { api, type ApiResponse } from "./api";
 import { parseArchive, type ParsedDataset } from "./parseArchive";
 import { MUSE_PROMPT } from "./musePrompt";
@@ -35,24 +36,6 @@ const monthIdxOf = (year: number, month: number) => year * 12 + (month - 1);
 
 function fmtMonth(idx: number): string {
   return `${Math.floor(idx / 12)}-${String((idx % 12) + 1).padStart(2, "0")}`;
-}
-
-// Enter during zhuyin/pinyin confirms a candidate. Chrome reports that key as
-// composing (or keyCode 229). Safari ends composition first, then sends Enter.
-function enterIsImeConfirm(e: {
-  keyCode: number;
-  nativeEvent: { isComposing: boolean };
-  currentTarget: HTMLInputElement;
-}): boolean {
-  if (e.nativeEvent.isComposing || e.keyCode === 229) return true;
-  return e.currentTarget.dataset.imeJustEnded === "1";
-}
-
-function markImeEnded(el: HTMLInputElement) {
-  el.dataset.imeJustEnded = "1";
-  queueMicrotask(() => {
-    delete el.dataset.imeJustEnded;
-  });
 }
 
 const taipeiMonthFmt = new Intl.DateTimeFormat("en-US", {
@@ -1057,6 +1040,31 @@ function CanvasStage({
 
 /* ---------------- App ---------------- */
 
+
+type ViewKey = "graph" | "bubbles" | "rank" | "circles" | "posts";
+const VIEW_PATH: Record<ViewKey, string> = {
+  graph: "/",
+  bubbles: "/close",
+  rank: "/friends",
+  circles: "/circles",
+  posts: "/posts",
+};
+const VIEW_TITLE: Record<ViewKey, string> = {
+  graph: "關係圖",
+  bubbles: "親近好友",
+  rank: "好友",
+  circles: "小圈圈",
+  posts: "貼文分析",
+};
+function viewFromLocation(): ViewKey {
+  const path = window.location.pathname.replace(/\/+$/, "") || "/";
+  if (path === "/close" || path === "/bubbles") return "bubbles";
+  if (path === "/friends" || path === "/rank") return "rank";
+  if (path === "/circles") return "circles";
+  if (path === "/posts") return "posts";
+  return "graph";
+}
+
 export function App() {
   const queryClient = useQueryClient();
   const dataset = useQuery({ queryKey: ["dataset"], queryFn: () => api.getDataset({}) });
@@ -1083,9 +1091,22 @@ export function App() {
   const data: Dataset | undefined =
     mode === "demo" ? demoBundle.dataset : realData;
 
-  const [view, setView] = useState<
-    "graph" | "bubbles" | "rank" | "circles" | "posts"
-  >("graph");
+  const [view, setViewState] = useState<ViewKey>(viewFromLocation);
+  const setView = useCallback((next: ViewKey) => {
+    setViewState(next);
+    const path = VIEW_PATH[next];
+    if (window.location.pathname !== path) {
+      window.history.pushState({ view: next }, "", path);
+    }
+  }, []);
+  useEffect(() => {
+    const onPop = () => setViewState(viewFromLocation());
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  }, []);
+  useEffect(() => {
+    document.title = `Friends-1000 · ${VIEW_TITLE[view]}`;
+  }, [view]);
   const [weights, setWeights] = useState<Weights>(loadWeights);
   useEffect(() => {
     try {
@@ -2045,9 +2066,17 @@ export function App() {
           the collapsible 更多 panel so nothing floats over the content. */}
       <header className="z-20 shrink-0 border-b border-[var(--border)] bg-white/95 px-3 pb-2.5 pt-2.5 backdrop-blur sm:px-5">
         <div className="mx-auto flex w-full max-w-6xl min-w-0 flex-wrap items-center gap-x-2.5 gap-y-2">
-          <span className="logo-wordmark min-w-0 truncate text-[22px] sm:text-[26px]">
+          <a
+            href="/"
+            className="logo-wordmark min-w-0 truncate text-[22px] no-underline sm:text-[26px]"
+            onClick={(e) => {
+              if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+              e.preventDefault();
+              setView("graph");
+            }}
+          >
             Friends-1000
-          </span>
+          </a>
           <div
             className="seg order-last grid w-full grid-cols-5 lg:order-none lg:inline-flex lg:w-auto"
             role="tablist"
@@ -2063,16 +2092,20 @@ export function App() {
                 ["posts", "貼文分析"],
               ] as const
             ).map(([key, label]) => (
-              <button
+              <a
                 key={key}
-                type="button"
+                href={VIEW_PATH[key]}
                 role="tab"
                 aria-selected={view === key}
-                className="seg-btn min-w-0 truncate px-1 py-1.5 text-[13px] lg:px-3.5 lg:text-sm"
-                onClick={() => setView(key)}
+                className="seg-btn min-w-0 truncate px-1 py-1.5 text-center text-[13px] no-underline lg:px-3.5 lg:text-sm"
+                onClick={(e) => {
+                  if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+                  e.preventDefault();
+                  setView(key);
+                }}
               >
                 {label}
-              </button>
+              </a>
             ))}
           </div>
           <button
@@ -2308,7 +2341,7 @@ export function App() {
           />
         )}
         {view === "circles" && (
-          <CirclesView
+          <CirclesBoard
             manualGroups={manualGroupsView}
             autoGroups={autoGroups}
             allFriends={scored}
@@ -2318,6 +2351,8 @@ export function App() {
               membershipOverrides.get(friend)?.primary ?? null
             }
             isDemo={mode === "demo"}
+            colorOf={communityColor}
+            renderAvatar={(name, size) => <Avatar name={name} size={size} />}
             onCreate={handleCreateCircle}
             onRename={handleRenameCircle}
             onDelete={handleDeleteCircle}
@@ -2327,8 +2362,6 @@ export function App() {
             onRemoveSecondary={handleRemoveSecondary}
             onClearMembership={handleClearMembership}
             onSelectFriend={setSelected}
-            cursorIdx={to}
-            sinceIdxOf={sinceIdxOf}
           />
         )}
         {view === "posts" && (
@@ -6505,807 +6538,6 @@ interface CircleGroupView {
   members: GroupMember[];
   activity: number;
 }
-
-function GroupActivityBar({ value, max }: { value: number; max: number }) {
-  return (
-    <span className="flex items-center gap-2">
-      <span className="h-1.5 w-20 overflow-hidden rounded-full bg-[var(--space-surface-alt)]">
-        <span
-          className="block h-full rounded-full bg-[var(--gold)]"
-          style={{ width: `${Math.max(3, (value / max) * 100)}%` }}
-        />
-      </span>
-      <span className="tabular-nums text-[var(--dim)]">
-        {Math.round(value).toLocaleString()}
-      </span>
-    </span>
-  );
-}
-
-/* One member row inside a group card: drag handle (pointer drag to
-   another card), name (tap → friend detail), role badge, a remove
-   button, and an expandable 調整 panel with the menu fallback for
-   moving the main circle / adding an additional circle — the touch-
-   friendly path that needs no dragging. */
-function MemberRow({
-  member,
-  group,
-  circleOptions,
-  membershipOf,
-  primaryOverrideOf,
-  open,
-  onToggleOpen,
-  onDragStart,
-  onSetPrimary,
-  onAddSecondary,
-  onRemoveSecondary,
-  onClearMembership,
-  onSelectFriend,
-}: {
-  member: GroupMember;
-  group: CircleGroupView;
-  circleOptions: { key: CircleKey; label: string }[];
-  membershipOf: (friend: string) => { primary: CircleKey; secondary: CircleKey[] };
-  primaryOverrideOf: (friend: string) => CircleKey | null;
-  open: boolean;
-  onToggleOpen: () => void;
-  onDragStart: (name: string, e: React.PointerEvent) => void;
-  onSetPrimary: (friend: string, key: CircleKey | null) => void;
-  onAddSecondary: (friend: string, key: CircleKey) => void;
-  onRemoveSecondary: (friend: string, key: CircleKey) => void;
-  onClearMembership: (friend: string) => void;
-  onSelectFriend: (name: string) => void;
-}) {
-  const m = membershipOf(member.name);
-  const isPrimaryHere = member.role === "primary";
-  // The ✕ on a row: an additional membership is simply removed; a main
-  // membership that came from a manual setting returns to automatic.
-  // A main membership that IS the computed automatic circle can't be
-  // "removed" (the friend has to live somewhere) — no ✕ then.
-  const removable =
-    !isPrimaryHere || primaryOverrideOf(member.name) === group.key;
-  const moveOptions = circleOptions.filter((o) => o.key !== m.primary);
-  const addOptions = circleOptions.filter(
-    (o) => o.key !== m.primary && !m.secondary.includes(o.key),
-  );
-  return (
-    <div className="py-1">
-      <div className="flex items-center gap-2">
-        <button
-          type="button"
-          aria-label={`拖曳 ${member.name} 到其他圈子`}
-          title="拖曳改圈子（按住 Shift 放開＝加入為附加圈子）"
-          className="shrink-0 cursor-grab touch-none px-1 py-2 text-base leading-none text-[var(--dim)]"
-          onPointerDown={(e) => onDragStart(member.name, e)}
-        >
-          ⋮⋮
-        </button>
-        <button
-          type="button"
-          className="flex min-w-0 flex-1 items-center gap-2 text-left"
-          onClick={() => onSelectFriend(member.name)}
-        >
-          <Avatar name={member.name} size={26} />
-          <span className="min-w-0 truncate text-sm">{member.name}</span>
-        </button>
-        <span
-          className={
-            isPrimaryHere
-              ? "shrink-0 rounded-md bg-[var(--accent)] px-2 py-0.5 text-[11px] font-medium text-[var(--on-accent)]"
-              : "shrink-0 rounded-md bg-[var(--surface)] px-2 py-0.5 text-[11px] text-[var(--dim)]"
-          }
-        >
-          {isPrimaryHere ? "主圈子" : "附加"}
-        </span>
-        <button
-          type="button"
-          className="shrink-0 rounded-md border border-[var(--border)] px-2.5 py-1 text-xs"
-          aria-expanded={open}
-          onClick={onToggleOpen}
-        >
-          調整
-        </button>
-        {removable && (
-          <button
-            type="button"
-            aria-label={
-              isPrimaryHere
-                ? `把 ${member.name} 的主圈子改回自動分群`
-                : `把 ${member.name} 移出 ${group.label}（附加）`
-            }
-            className="shrink-0 px-1.5 py-1 text-[var(--dim)]"
-            onClick={() => {
-              if (isPrimaryHere) onSetPrimary(member.name, null);
-              else onRemoveSecondary(member.name, group.key);
-            }}
-          >
-            ✕
-          </button>
-        )}
-      </div>
-      {open && (
-        <div className="mb-1 ml-9 mt-1.5 flex flex-wrap items-center gap-2 rounded-[var(--radius)] bg-[var(--surface)] p-2.5">
-          <select
-            aria-label={`移動 ${member.name} 的主圈子`}
-            value=""
-            onChange={(e) => {
-              if (e.target.value) onSetPrimary(member.name, e.target.value);
-            }}
-            className="min-w-0 flex-1 rounded-md border border-[var(--border)] bg-white px-3 py-1 text-sm"
-          >
-            <option value="">移動主圈子到…</option>
-            {moveOptions.map((o) => (
-              <option key={o.key} value={o.key}>
-                {o.label}
-              </option>
-            ))}
-          </select>
-          <select
-            aria-label={`把 ${member.name} 加入附加圈子`}
-            value=""
-            onChange={(e) => {
-              if (e.target.value) onAddSecondary(member.name, e.target.value);
-            }}
-            className="min-w-0 flex-1 rounded-md border border-[var(--border)] bg-white px-3 py-1 text-sm"
-          >
-            <option value="">加入附加圈子…</option>
-            {addOptions.map((o) => (
-              <option key={o.key} value={o.key}>
-                {o.label}
-              </option>
-            ))}
-          </select>
-          {!isPrimaryHere && (
-            <button
-              type="button"
-              className="rounded-md bg-[var(--accent)] px-3 py-1 text-xs font-medium text-[var(--on-accent)]"
-              onClick={() => onSetPrimary(member.name, group.key)}
-            >
-              設為主圈子
-            </button>
-          )}
-          <button
-            type="button"
-            className="rounded-md border border-[var(--border)] px-3 py-1 text-xs text-[var(--dim)]"
-            onClick={() => onClearMembership(member.name)}
-          >
-            清除手動設定
-          </button>
-        </div>
-      )}
-    </div>
-  );
-}
-
-/* One group card (manual or automatic): header with rename, member
-   count split 主／附加， activity, an expandable searchable member
-   list (paged), and — for manual circles — the add-friend search.
-   The whole card is a drag-drop target (data-drop-key). */
-function GroupCard({
-  group,
-  manual,
-  maxActivity,
-  allFriends,
-  circleOptions,
-  membershipOf,
-  primaryOverrideOf,
-  editing,
-  editName,
-  dropOver,
-  dragName,
-  onEditName,
-  onStartEdit,
-  onSaveEdit,
-  onCancelEdit,
-  onResetName,
-  onDelete,
-  onDragStart,
-  onSetPrimary,
-  onAddSecondary,
-  onRemoveSecondary,
-  onClearMembership,
-  onSelectFriend,
-  scoreOf,
-  joined,
-}: {
-  group: CircleGroupView;
-  manual: boolean;
-  maxActivity: number;
-  allFriends: ScoredFriend[];
-  circleOptions: { key: CircleKey; label: string }[];
-  membershipOf: (friend: string) => { primary: CircleKey; secondary: CircleKey[] };
-  primaryOverrideOf: (friend: string) => CircleKey | null;
-  editing: boolean;
-  editName: string;
-  dropOver: string | null;
-  dragName: string | null;
-  onEditName: (v: string) => void;
-  onStartEdit: () => void;
-  onSaveEdit: () => void;
-  onCancelEdit: () => void;
-  onResetName: () => void;
-  onDelete: () => void;
-  onDragStart: (name: string, e: React.PointerEvent) => void;
-  onSetPrimary: (friend: string, key: CircleKey | null) => void;
-  onAddSecondary: (friend: string, key: CircleKey) => void;
-  onRemoveSecondary: (friend: string, key: CircleKey) => void;
-  onClearMembership: (friend: string) => void;
-  onSelectFriend: (name: string) => void;
-  scoreOf: (name: string) => number;
-  joined: (name: string) => boolean;
-}) {
-  const [expanded, setExpanded] = useState(false);
-  const [query, setQuery] = useState("");
-  const [showCount, setShowCount] = useState(60);
-  const [openMember, setOpenMember] = useState<string | null>(null);
-  const [adding, setAdding] = useState(false);
-  const [addQuery, setAddQuery] = useState("");
-  const [confirmDelete, setConfirmDelete] = useState(false);
-  const activePreview = group.members
-    .filter((m) => joined(m.name) && scoreOf(m.name) > 0)
-    .sort((a, b) => scoreOf(b.name) - scoreOf(a.name));
-  const primaryCount = group.members.filter((m) => m.role === "primary").length;
-  const secondaryCount = group.members.length - primaryCount;
-  const q = query.trim();
-  const filtered = q
-    ? group.members.filter((m) => m.name.includes(q))
-    : group.members;
-  const shown = filtered.slice(0, showCount);
-  const isDropTarget = dropOver === group.key && dragName !== null;
-  const addResults = adding
-    ? allFriends
-        .filter((f) => !addQuery.trim() || f.name.includes(addQuery.trim()))
-        .slice(0, 30)
-    : [];
-  return (
-    <section
-      data-drop-key={group.key}
-      className="rounded-[var(--radius)] border p-4 transition-colors"
-      style={{
-        borderColor: isDropTarget ? "var(--accent)" : "var(--border)",
-        backgroundColor: isDropTarget ? "#e7f3ff" : "#ffffff",
-      }}
-    >
-      <div className="flex flex-wrap items-center gap-2">
-        <span
-          aria-hidden
-          className="h-3 w-3 shrink-0 rounded-full"
-          style={{ backgroundColor: communityColor(group.index) }}
-        />
-        {editing ? (
-          <>
-            <input
-              type="text"
-              value={editName}
-              maxLength={50}
-              aria-label="圈子名稱"
-              onChange={(e) => onEditName(e.target.value)}
-              onCompositionEnd={(e) => markImeEnded(e.currentTarget)}
-              onKeyDown={(e) => {
-                if (e.key !== "Enter" || enterIsImeConfirm(e)) return;
-                onSaveEdit();
-              }}
-              className="min-w-0 flex-1 rounded-md border border-[var(--border)] px-3 py-1 text-sm outline-none"
-            />
-            <button
-              type="button"
-              className="rounded-md bg-[var(--accent)] px-3 py-1 text-sm font-medium text-[var(--on-accent)]"
-              onClick={onSaveEdit}
-            >
-              儲存
-            </button>
-            <button
-              type="button"
-              className="rounded-md border border-[var(--border)] px-3 py-1 text-sm text-[var(--dim)]"
-              onClick={onCancelEdit}
-            >
-              取消
-            </button>
-            {!manual && group.named && (
-              <button
-                type="button"
-                className="rounded-md border border-[var(--border)] px-3 py-1 text-sm text-[var(--dim)]"
-                onClick={onResetName}
-              >
-                恢復預設名稱
-              </button>
-            )}
-          </>
-        ) : (
-          <>
-            <h3 className="font-display text-base font-bold">{group.label}</h3>
-            <span className="text-sm text-[var(--dim)]">
-              {group.members.length} 人
-              {secondaryCount > 0 &&
-                `（主 ${primaryCount} · 附加 ${secondaryCount}）`}
-            </span>
-            <span className="ml-auto flex gap-1.5">
-              <button
-                type="button"
-                className="rounded-md border border-[var(--border)] px-3 py-1 text-sm"
-                aria-expanded={expanded}
-                onClick={() => setExpanded((v) => !v)}
-              >
-                成員
-              </button>
-              {manual && (
-                <button
-                  type="button"
-                  className="rounded-md border border-[var(--border)] px-3 py-1 text-sm"
-                  aria-expanded={adding}
-                  onClick={() => {
-                    setAdding((v) => !v);
-                    setAddQuery("");
-                  }}
-                >
-                  加朋友
-                </button>
-              )}
-              <button
-                type="button"
-                className="rounded-md border border-[var(--border)] px-3 py-1 text-sm"
-                onClick={onStartEdit}
-              >
-                改名
-              </button>
-              {manual &&
-                (confirmDelete ? (
-                  <button
-                    type="button"
-                    className="rounded-md bg-[var(--accent)] px-3 py-1 text-sm font-medium text-[var(--on-accent)]"
-                    onClick={() => {
-                      onDelete();
-                      setConfirmDelete(false);
-                    }}
-                  >
-                    確定刪除？
-                  </button>
-                ) : (
-                  <button
-                    type="button"
-                    className="rounded-md border border-[var(--border)] px-3 py-1 text-sm text-[var(--dim)]"
-                    onClick={() => setConfirmDelete(true)}
-                  >
-                    刪除
-                  </button>
-                ))}
-            </span>
-          </>
-        )}
-      </div>
-      <div className="mt-2 flex items-center gap-2 text-sm">
-        <span className="text-[var(--dim)]">活躍度</span>
-        <GroupActivityBar value={group.activity} max={maxActivity} />
-      </div>
-      {!expanded && (
-        <div className="mt-2.5">
-          <p className="text-[11px] text-[var(--dim)]">近一年較活躍</p>
-          {activePreview.length === 0 ? (
-            <p className="mt-1 text-xs text-[var(--dim)]">這段時間沒有互動</p>
-          ) : (
-            <div className="mt-1 flex flex-wrap gap-1">
-              {activePreview.slice(0, 14).map((m) => (
-                <button
-                  key={m.name}
-                  type="button"
-                  aria-label={`查看 ${m.name}`}
-                  title={`${m.name}・${Math.round(scoreOf(m.name)).toLocaleString()} 分`}
-                  onClick={() => onSelectFriend(m.name)}
-                >
-                  <Avatar name={m.name} size={30} />
-                </button>
-              ))}
-              {activePreview.length > 14 && (
-                <span className="self-center text-xs text-[var(--dim)]">
-                  +{activePreview.length - 14}
-                </span>
-              )}
-            </div>
-          )}
-        </div>
-      )}
-      {expanded && (
-        <div className="mt-3 border-t border-[var(--border)] pt-3">
-          <input
-            type="search"
-            value={query}
-            onChange={(e) => {
-              setQuery(e.target.value);
-              setShowCount(60);
-            }}
-            placeholder="搜尋成員"
-            aria-label={`搜尋 ${group.label} 的成員`}
-            className="w-full rounded-md border border-[var(--border)] bg-white px-4 py-1.5 text-sm outline-none"
-          />
-          <div className="mt-1 max-h-[430px] divide-y divide-[var(--border)] overflow-y-auto">
-            {shown.map((m) => (
-              <MemberRow
-                key={`${m.role}-${m.name}`}
-                member={m}
-                group={group}
-                circleOptions={circleOptions}
-                membershipOf={membershipOf}
-                primaryOverrideOf={primaryOverrideOf}
-                open={openMember === m.name}
-                onToggleOpen={() =>
-                  setOpenMember(openMember === m.name ? null : m.name)
-                }
-                onDragStart={onDragStart}
-                onSetPrimary={onSetPrimary}
-                onAddSecondary={onAddSecondary}
-                onRemoveSecondary={onRemoveSecondary}
-                onClearMembership={onClearMembership}
-                onSelectFriend={onSelectFriend}
-              />
-            ))}
-            {filtered.length === 0 && (
-              <p className="py-3 text-center text-sm text-[var(--dim)]">
-                找不到成員
-              </p>
-            )}
-          </div>
-          {filtered.length > shown.length && (
-            <button
-              type="button"
-              className="mt-2 w-full rounded-md border border-[var(--border)] px-3 py-1.5 text-sm"
-              onClick={() => setShowCount((c) => c + 60)}
-            >
-              顯示更多（還有 {filtered.length - shown.length} 位）
-            </button>
-          )}
-        </div>
-      )}
-      {manual && adding && (
-        <div className="mt-3 border-t border-[var(--border)] pt-3">
-          <input
-            type="search"
-            value={addQuery}
-            onChange={(e) => setAddQuery(e.target.value)}
-            placeholder="搜尋朋友加入"
-            aria-label={`搜尋朋友加入 ${group.label}`}
-            className="w-full rounded-md border border-[var(--border)] bg-white px-4 py-1.5 text-sm outline-none"
-          />
-          <div className="mt-2 max-h-56 divide-y divide-[var(--border)] overflow-y-auto">
-            {addResults.map((f) => {
-              const m = membershipOf(f.name);
-              const here =
-                m.primary === group.key || m.secondary.includes(group.key);
-              return (
-                <div key={f.name} className="flex items-center gap-2.5 py-1.5">
-                  <Avatar name={f.name} size={26} />
-                  <span className="min-w-0 flex-1 truncate text-sm">
-                    {f.name}
-                  </span>
-                  {here ? (
-                    <span className="shrink-0 text-xs text-[var(--dim)]">
-                      已在本組
-                    </span>
-                  ) : (
-                    <>
-                      <button
-                        type="button"
-                        className="shrink-0 rounded-md bg-[var(--accent)] px-3 py-1 text-xs font-medium text-[var(--on-accent)]"
-                        onClick={() => onSetPrimary(f.name, group.key)}
-                      >
-                        設為主圈子
-                      </button>
-                      <button
-                        type="button"
-                        className="shrink-0 rounded-md border border-[var(--border)] px-3 py-1 text-xs"
-                        onClick={() => onAddSecondary(f.name, group.key)}
-                      >
-                        加入附加
-                      </button>
-                    </>
-                  )}
-                </div>
-              );
-            })}
-            {addResults.length === 0 && (
-              <p className="py-3 text-center text-sm text-[var(--dim)]">
-                找不到朋友
-              </p>
-            )}
-          </div>
-        </div>
-      )}
-    </section>
-  );
-}
-
-function CirclesView({
-  manualGroups,
-  autoGroups,
-  allFriends,
-  circleOptions,
-  membershipOf,
-  primaryOverrideOf,
-  isDemo,
-  onCreate,
-  onRename,
-  onDelete,
-  onRenameAuto,
-  onSetPrimary,
-  onAddSecondary,
-  onRemoveSecondary,
-  onClearMembership,
-  onSelectFriend,
-  cursorIdx,
-  sinceIdxOf,
-}: {
-  manualGroups: CircleGroupView[];
-  autoGroups: CircleGroupView[];
-  allFriends: ScoredFriend[];
-  circleOptions: { key: CircleKey; label: string }[];
-  membershipOf: (friend: string) => { primary: CircleKey; secondary: CircleKey[] };
-  primaryOverrideOf: (friend: string) => CircleKey | null;
-  isDemo: boolean;
-  onCreate: (name: string) => void;
-  onRename: (id: string, name: string) => void;
-  onDelete: (id: string) => void;
-  onRenameAuto: (index: number, name: string | null) => void;
-  onSetPrimary: (friend: string, key: CircleKey | null) => void;
-  onAddSecondary: (friend: string, key: CircleKey) => void;
-  onRemoveSecondary: (friend: string, key: CircleKey) => void;
-  onClearMembership: (friend: string) => void;
-  onSelectFriend: (name: string) => void;
-  cursorIdx: number;
-  sinceIdxOf: Map<string, number | null>;
-}) {
-  const [newName, setNewName] = useState("");
-  const [newError, setNewError] = useState("");
-  const [editingKey, setEditingKey] = useState<string | null>(null);
-  const [editName, setEditName] = useState("");
-  const maxActivity = Math.max(
-    1,
-    ...manualGroups.map((g) => g.activity),
-    ...autoGroups.map((g) => g.activity),
-  );
-
-  const create = () => {
-    const name = newName.trim();
-    if (!name) {
-      setNewError("先輸入群組名稱");
-      return;
-    }
-    setNewError("");
-    setNewName("");
-    onCreate(name);
-  };
-
-  /* Member drag-and-drop between cards (mouse + touch via pointer
-     events): dragging starts from the row's handle; the card under the
-     pointer highlights; dropping moves the friend's MAIN circle, or —
-     with Shift/Alt held — adds the target as an additional circle.
-     Dropping on the 未分組 zone clears every manual setting. */
-  const dragRef = useRef<{
-    name: string;
-    startX: number;
-    startY: number;
-    active: boolean;
-  } | null>(null);
-  const [drag, setDrag] = useState<{
-    name: string;
-    x: number;
-    y: number;
-    over: string | null;
-  } | null>(null);
-  const dragStateRef = useRef<typeof drag>(null);
-  dragStateRef.current = drag;
-
-  const dropKeyAt = (x: number, y: number): string | null => {
-    const el = document.elementFromPoint(x, y);
-    const host = el?.closest("[data-drop-key]");
-    return host?.getAttribute("data-drop-key") ?? null;
-  };
-
-  useEffect(() => {
-    const onMove = (e: PointerEvent) => {
-      const d = dragRef.current;
-      if (!d) return;
-      if (!d.active) {
-        if (Math.hypot(e.clientX - d.startX, e.clientY - d.startY) < 7) return;
-        d.active = true;
-      }
-      setDrag({
-        name: d.name,
-        x: e.clientX,
-        y: e.clientY,
-        over: dropKeyAt(e.clientX, e.clientY),
-      });
-    };
-    const onUp = (e: PointerEvent) => {
-      const d = dragRef.current;
-      dragRef.current = null;
-      const cur = dragStateRef.current;
-      setDrag(null);
-      if (!d || !d.active || !cur) return;
-      const over = dropKeyAt(e.clientX, e.clientY) ?? cur.over;
-      if (!over) return;
-      if (over === "__clear__") {
-        onClearMembership(d.name);
-      } else if (e.shiftKey || e.altKey) {
-        onAddSecondary(d.name, over);
-      } else {
-        onSetPrimary(d.name, over);
-      }
-    };
-    window.addEventListener("pointermove", onMove);
-    window.addEventListener("pointerup", onUp);
-    window.addEventListener("pointercancel", onUp);
-    return () => {
-      window.removeEventListener("pointermove", onMove);
-      window.removeEventListener("pointerup", onUp);
-      window.removeEventListener("pointercancel", onUp);
-    };
-  }, [onClearMembership, onAddSecondary, onSetPrimary]);
-
-  const startDrag = useCallback((name: string, e: React.PointerEvent) => {
-    if (e.pointerType === "mouse" && e.button !== 0) return;
-    dragRef.current = {
-      name,
-      startX: e.clientX,
-      startY: e.clientY,
-      active: false,
-    };
-  }, []);
-
-  const scoreOf = (name: string) =>
-    allFriends.find((f) => f.name === name)?.score ?? 0;
-  const joined = (name: string) => {
-    const since = sinceIdxOf.get(name);
-    return since == null || since <= cursorIdx;
-  };
-  const cardProps = {
-    maxActivity,
-    allFriends,
-    scoreOf,
-    joined,
-    circleOptions,
-    membershipOf,
-    primaryOverrideOf,
-    dropOver: drag?.over ?? null,
-    dragName: drag?.name ?? null,
-    onDragStart: startDrag,
-    onSetPrimary,
-    onAddSecondary,
-    onRemoveSecondary,
-    onClearMembership,
-    onSelectFriend,
-  };
-  const editProps = (g: CircleGroupView, manual: boolean) => ({
-    editing: editingKey === g.key,
-    editName,
-    onEditName: setEditName,
-    onStartEdit: () => {
-      setEditingKey(g.key);
-      setEditName(g.label);
-    },
-    onSaveEdit: () => {
-      const name = editName.trim();
-      if (name) {
-        if (manual && g.id) onRename(g.id, name);
-        else onRenameAuto(g.index, name);
-      }
-      setEditingKey(null);
-    },
-    onCancelEdit: () => setEditingKey(null),
-    onResetName: () => {
-      onRenameAuto(g.index, null);
-      setEditingKey(null);
-    },
-    onDelete: () => {
-      if (g.id) onDelete(g.id);
-    },
-  });
-
-  return (
-    <div className="absolute inset-0 overflow-y-auto bg-white">
-      <div className="mx-auto max-w-3xl px-4 pb-6 pt-4">
-        <h2 className="font-display text-lg font-bold">我的群組</h2>
-        <div className="mt-2 flex items-center gap-2">
-          <input
-            type="text"
-            value={newName}
-            maxLength={50}
-            onChange={(e) => setNewName(e.target.value)}
-            onCompositionEnd={(e) => markImeEnded(e.currentTarget)}
-            onKeyDown={(e) => {
-              if (e.key !== "Enter" || enterIsImeConfirm(e)) return;
-              create();
-            }}
-            placeholder="新群組名稱"
-            aria-label="新群組名稱"
-            className="min-w-0 flex-1 rounded-md border border-[var(--border)] bg-white px-4 py-1.5 text-sm outline-none"
-          />
-          <button
-            type="button"
-            className="shrink-0 rounded-md bg-[var(--accent)] px-4 py-1.5 text-sm font-medium text-[var(--on-accent)]"
-            onClick={create}
-          >
-            建立群組
-          </button>
-        </div>
-        {newError && (
-          <p role="alert" className="mt-1.5 text-sm text-[var(--accent)]">
-            {newError}
-          </p>
-        )}
-        <p className="mt-3 text-sm leading-relaxed text-[var(--dim)]">
-          每位朋友有一個主圈子（決定關係圖的位置與顏色），也可以同時屬於多個附加圈子。
-          展開「成員」後，拖曳名字左邊的手把就能把朋友移到另一個圈子（按住 Shift
-          放開＝加入為附加圈子）；不方便拖曳時，點成員的「調整」用選單改也可以。
-        </p>
-
-        {manualGroups.length === 0 && (
-          <p className="mt-3 text-sm text-[var(--dim)]">
-            還沒有自訂群組。建立後展開任一圈子的「成員」，就能搜尋朋友加入，或把成員拖到其他圈子改分群。
-          </p>
-        )}
-        <div className="mt-3 space-y-3">
-          {manualGroups.map((g) => (
-            <GroupCard
-              key={g.key}
-              group={g}
-              manual
-              {...cardProps}
-              {...editProps(g, true)}
-            />
-          ))}
-        </div>
-
-        <div
-          data-drop-key="__clear__"
-          className="mt-3 rounded-[var(--radius)] border border-dashed p-4 text-center text-sm transition-colors"
-          style={{
-            borderColor:
-              drag?.over === "__clear__" ? "var(--accent)" : "var(--border)",
-            backgroundColor: drag?.over === "__clear__" ? "#e7f3ff" : "#ffffff",
-            color: "var(--dim)",
-          }}
-        >
-          未分組區：把朋友拖到這裡放開，清掉他的主圈子指定與附加圈子，完全回到自動分群。
-        </div>
-
-        <h2 className="mt-7 font-display text-lg font-bold">自動小圈圈</h2>
-        <p className="mt-1 text-sm leading-relaxed text-[var(--dim)]">
-          {isDemo
-            ? "示範資料：圈子名稱是虛構範例。點「改名」可換成你自己的名字，會存下來並同步到關係圖與貼文分析。"
-            : "依朋友連帶自動分群；系統只給編號名稱（圈子 1、圈子 2…），不猜測圈子的性質。點「改名」換成你的名字，會存下來並同步到關係圖與貼文分析。把朋友的主圈子改到自訂群組後，以自訂群組為準。"}
-        </p>
-        <div className="mt-3 space-y-3">
-          {autoGroups.map((g) => (
-            <GroupCard
-              key={g.key}
-              group={g}
-              manual={false}
-              {...cardProps}
-              {...editProps(g, false)}
-            />
-          ))}
-        </div>
-      </div>
-      {drag && (
-        <div
-          aria-hidden
-          className="pointer-events-none fixed z-50 flex items-center gap-2 rounded-md border border-[var(--accent)] bg-white py-1 pl-1 pr-3 text-sm shadow-lg"
-          style={{ left: drag.x + 12, top: drag.y + 14 }}
-        >
-          <Avatar name={drag.name} size={24} />
-          {drag.name}
-          <span className="text-xs text-[var(--dim)]">
-            {drag.over === "__clear__"
-              ? "放開＝回到自動分群"
-              : drag.over
-                ? "放開＝移動主圈子"
-                : ""}
-          </span>
-        </div>
-      )}
-    </div>
-  );
-}
-
 
 /* ---------------- Neglected important friends ---------------- */
 
