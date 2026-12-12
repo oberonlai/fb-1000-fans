@@ -8,8 +8,10 @@ useState,
 type CSSProperties,
 type ReactNode,
 } from "react";
+import { createPortal } from "react-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { SafeAreaTopScrim } from "./SafeAreaTopScrim";
+import { Tour, TOUR_STEPS, TOUR_STORAGE_KEY, type TourStepId } from "./Tour";
 import { api, type ApiResponse } from "./api";
 import { parseArchive, type ParsedDataset } from "./parseArchive";
 import {
@@ -1018,7 +1020,8 @@ export function App() {
   const [mode, setMode] = useState<"demo" | "real">("demo");
   // Demo scale: 1000 by default; 5000 / 20000 are opt-in stress tiers
   // generated lazily (and cached) by demoData.getStressDemo.
-  const [demoScale, setDemoScale] = useState<1000 | StressScale>(1000);
+  // Scale switcher is no longer shown; the demo stays at 1000.
+  const [demoScale] = useState<1000 | StressScale>(1000);
   const demoBundle = useMemo(
     () =>
       demoScale === 1000
@@ -1059,6 +1062,8 @@ export function App() {
   const [showAvatars, setShowAvatars] = useState(false);
   const [showWeights, setShowWeights] = useState(false);
   const [panelOpen, setPanelOpen] = useState(false);
+  const [tourOpen, setTourOpen] = useState(false);
+  const [tourStep, setTourStep] = useState(0);
 
   // Month bounds and per-month totals come straight from the stored
   // monthly aggregates of whichever dataset is on screen.
@@ -1826,6 +1831,42 @@ export function App() {
     }));
   }, [mode, demoBundle, realData]);
 
+
+  useEffect(() => {
+    try {
+      if (!localStorage.getItem(TOUR_STORAGE_KEY)) setTourOpen(true);
+    } catch {
+      // Storage unavailable — the tour can still be opened from the button.
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!tourOpen) return;
+    const id: TourStepId = TOUR_STEPS[tourStep]?.id ?? "demo";
+    if (id === "demo") {
+      setMode("demo");
+      setView("graph");
+      setPanelOpen(false);
+      setShowImport(false);
+      setShowAvatars(false);
+      setShowWeights(false);
+    } else {
+      setPanelOpen(true);
+      setShowImport(id === "import");
+      setShowAvatars(id === "avatars");
+      setShowWeights(id === "weights");
+    }
+  }, [tourOpen, tourStep]);
+
+  const closeTour = (done: boolean) => {
+    setTourOpen(false);
+    try {
+      localStorage.setItem(TOUR_STORAGE_KEY, done ? "done" : "skipped");
+    } catch {
+      // Ignore.
+    }
+  };
+
   const invalidate = () => queryClient.invalidateQueries({ queryKey: ["dataset"] });
   const clear = useMutation({
     mutationFn: () => api.clearDataset({}),
@@ -1833,6 +1874,22 @@ export function App() {
     onSettled: invalidate,
   });
   const [confirmClear, setConfirmClear] = useState(false);
+
+  // The two canvas views show at most the 1000 closest friends (Kevin
+  // Kelly's 1000 true fans is plenty); ranking and search always cover
+  // everyone. Zero-score friends fill the remaining slots by mutual
+  // count so the cap never hides a well-connected friend.
+  const chartFriends = useMemo(() => {
+    const head = scored.filter((f) => f.score > 0);
+    const tail = scored
+      .filter((f) => f.score <= 0)
+      .sort(
+        (a, b) =>
+          (network.neighbors.get(b.name)?.size ?? 0) -
+          (network.neighbors.get(a.name)?.size ?? 0),
+      );
+    return [...head, ...tail].slice(0, 1000);
+  }, [scored, network]);
 
   if (dataset.isPending && mode === "real") {
     return (
@@ -1868,28 +1925,6 @@ export function App() {
     );
   }
 
-  if (mode === "real" && realData && !realData.hasData) {
-    return (
-      <div className="min-h-dvh bg-[var(--bg)] text-[var(--text)]">
-        <SafeAreaTopScrim backgroundColor="var(--bg)" />
-        <main className="mx-auto max-w-xl px-4 py-10">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <h1 className="font-display text-2xl font-bold">朋友互動關係圖</h1>
-            <ModeToggle mode={mode} hasReal={false} onChange={setMode} />
-          </div>
-          <p className="mt-3 text-[var(--dim)]">尚未匯入封存。</p>
-          <div className="mt-5">
-            <ImportCard onImported={invalidate} />
-          </div>
-          <p className="mt-4 text-sm leading-relaxed text-[var(--dim)]">
-            在 Facebook「設定 → 帳號管理中心 → 你的資訊和權限 → 匯出你的資訊」申請
-            JSON 匯出，下載 ZIP 後選進來即可。
-          </p>
-        </main>
-      </div>
-    );
-  }
-
   if (!data) {
     return (
       <div className="flex min-h-dvh items-center justify-center bg-[var(--bg)] text-[var(--dim)]">
@@ -1899,22 +1934,9 @@ export function App() {
     );
   }
 
-  // The two canvas views show at most the 1000 closest friends (Kevin
-  // Kelly's 1000 true fans is plenty); ranking and search always cover
-  // everyone. Zero-score friends fill the remaining slots by mutual
-  // count so the cap never hides a well-connected friend.
-  const chartFriends = useMemo(() => {
-    const head = scored.filter((f) => f.score > 0);
-    const tail = scored
-      .filter((f) => f.score <= 0)
-      .sort(
-        (a, b) =>
-          (network.neighbors.get(b.name)?.size ?? 0) -
-          (network.neighbors.get(a.name)?.size ?? 0),
-      );
-    return [...head, ...tail].slice(0, 1000);
-  }, [scored, network]);
-
+  // 我的資料 before any import: the same app shell (header, tabs, 更多,
+  // timeline) with a 暫無資料 content area — never a different page.
+  const isEmpty = mode === "real" && !data.hasData;
   const to = cursor ?? monthBounds.max ?? 0;
   const from = Math.max(monthBounds.min ?? to, to - 11);
   const selectedFriend = data.friends.find((f) => f.name === selected) ?? null;
@@ -1924,6 +1946,8 @@ export function App() {
   // when the anchor would go stale).
   const detailAsTooltip =
     (view === "graph" || view === "bubbles") && anchor !== null && !playing;
+  // The 好友 tab shows the detail inline under the tapped row instead.
+  const detailInline = view === "rank";
   const detailProps =
     selectedFriend && selectedScore
       ? {
@@ -1977,128 +2001,128 @@ export function App() {
 
       {/* Fixed header: identity + view tabs; secondary controls live in
           the collapsible 更多 panel so nothing floats over the content. */}
-      <header className="z-20 shrink-0 border-b border-[var(--border)] bg-white px-3 pb-2 pt-2">
-        <div className="flex items-center gap-2">
-          <span className="font-display text-base font-bold">
-            {data.ownerName}
+      <header className="z-20 shrink-0 border-b border-[var(--border)] bg-white/95 px-3 pb-2.5 pt-2.5 backdrop-blur sm:px-5">
+        <div className="mx-auto flex w-full max-w-6xl min-w-0 items-center gap-2.5">
+          <span className="min-w-0 truncate font-display text-base font-bold tracking-wide sm:text-lg">
+            {data.ownerName ?? (mode === "real" ? "我的資料" : "我")}
           </span>
           {mode === "demo" && (
-            <span className="rounded-full bg-[var(--gold)] px-2 py-0.5 text-xs font-bold text-[#23180a]">
+            <span className="shrink-0 rounded-full bg-[var(--gold)] px-2 py-0.5 text-[11px] font-bold leading-4 text-[#23180a]">
               示範資料
             </span>
           )}
-          <span className="text-xs tabular-nums text-[var(--dim)]">
-            圖顯示 {chartFriends.length} / {data.friends.length} 人
+          <span className="hidden shrink-0 text-xs tabular-nums text-[var(--dim)] sm:inline">
+            {isEmpty
+              ? "暫無資料"
+              : `圖顯示 ${chartFriends.length.toLocaleString()} / ${data.friends.length.toLocaleString()} 人`}
           </span>
           <button
             type="button"
-            className="ml-auto shrink-0 rounded-full border border-[var(--border)] px-3.5 py-1 text-sm"
+            className="btn-ghost ml-auto shrink-0 px-3 py-1 text-sm"
+            onClick={() => {
+              setTourStep(0);
+              setTourOpen(true);
+            }}
+          >
+            教學
+          </button>
+          <button
+            type="button"
+            className="btn-ghost shrink-0 px-3.5 py-1 text-sm"
             aria-expanded={panelOpen}
             onClick={() => setPanelOpen((v) => !v)}
           >
             更多
+            <svg
+              width="10"
+              height="10"
+              viewBox="0 0 10 10"
+              aria-hidden
+              className={`transition-transform duration-150 ${panelOpen ? "rotate-180" : ""}`}
+            >
+              <path
+                d="M2 3.5 L5 6.5 L8 3.5"
+                stroke="currentColor"
+                strokeWidth="1.5"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                fill="none"
+              />
+            </svg>
           </button>
         </div>
-        <div
-          className="mt-2 grid grid-cols-6 gap-1 sm:flex"
-          role="tablist"
-          aria-label="檢視方式"
-        >
-          {(
-            [
-              ["graph", "關係圖"],
-              ["bubbles", "親近好友"],
-              ["rank", "好友"],
-              ["circles", "小圈圈"],
-              ["posts", "貼文分析"],
-            ] as const
-          ).map(([key, label]) => (
-            <button
-              key={key}
-              type="button"
-              role="tab"
-              aria-selected={view === key}
-              className={`whitespace-nowrap rounded-full px-1 py-1.5 text-[13px] font-medium sm:px-3.5 sm:text-sm ${
-                view === key
-                  ? "bg-[var(--accent)] text-[var(--on-accent)]"
-                  : "text-[var(--dim)]"
-              }`}
-              onClick={() => setView(key)}
-            >
-              {label}
-            </button>
-          ))}
+        <div className="mx-auto mt-2.5 w-full max-w-6xl">
+          <div
+            className="seg grid grid-cols-5 sm:inline-flex"
+            role="tablist"
+            aria-label="檢視方式"
+            data-tour="tabs"
+          >
+            {(
+              [
+                ["graph", "關係圖"],
+                ["bubbles", "親近好友"],
+                ["rank", "好友"],
+                ["circles", "小圈圈"],
+                ["posts", "貼文分析"],
+              ] as const
+            ).map(([key, label]) => (
+              <button
+                key={key}
+                type="button"
+                role="tab"
+                aria-selected={view === key}
+                className="seg-btn min-w-0 truncate px-1 py-1.5 text-[13px] sm:px-4 sm:text-sm"
+                onClick={() => setView(key)}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
         </div>
         {panelOpen && (
-          <div className="mt-2 flex flex-wrap items-center gap-2 border-t border-[var(--border)] pt-2">
+          <div className="anim-fade mx-auto mt-2.5 flex w-full max-w-6xl flex-wrap items-center gap-2 border-t border-[var(--border)] pt-2.5">
             <ModeToggle
               mode={mode}
               hasReal={realData?.hasData ?? false}
               onChange={setMode}
             />
-            {mode === "demo" && (
-              <div
-                className="flex rounded-full border border-[var(--border)] bg-white p-1"
-                role="tablist"
-                aria-label="示範規模（壓力測試）"
-              >
-                {(
-                  [
-                    [1000, "1千"],
-                    [5000, "5千"],
-                    [20000, "2萬"],
-                  ] as const
-                ).map(([scale, label]) => (
-                  <button
-                    key={scale}
-                    type="button"
-                    role="tab"
-                    aria-selected={demoScale === scale}
-                    aria-label={`示範規模 ${scale} 人`}
-                    className={`rounded-full px-2.5 py-1 text-xs font-medium ${
-                      demoScale === scale
-                        ? "bg-[var(--accent)] text-[var(--on-accent)]"
-                        : "text-[var(--dim)]"
-                    }`}
-                    onClick={() => setDemoScale(scale)}
-                  >
-                    {label}
-                  </button>
-                ))}
-              </div>
-            )}
+            <span aria-hidden className="mx-0.5 hidden h-5 w-px bg-[var(--border)] sm:block" />
             <button
               type="button"
-              className="rounded-full border border-[var(--border)] px-3.5 py-1.5 text-sm"
+              className="btn-ghost px-3.5 py-1.5 text-sm"
               aria-expanded={showWeights}
+              data-tour="weights"
               onClick={() => setShowWeights((v) => !v)}
             >
               權重
             </button>
             <button
               type="button"
-              className="rounded-full border border-[var(--border)] px-3.5 py-1.5 text-sm"
+              className="btn-ghost px-3.5 py-1.5 text-sm"
               aria-expanded={showImport}
+              data-tour="import"
               onClick={() => setShowImport((v) => !v)}
             >
               匯入封存
             </button>
             <button
               type="button"
-              className="rounded-full border border-[var(--border)] px-3.5 py-1.5 text-sm"
+              className="btn-ghost px-3.5 py-1.5 text-sm"
               aria-expanded={showAvatars}
+              data-tour="avatars"
               onClick={() => setShowAvatars((v) => !v)}
             >
               朋友頭像
             </button>
             <button
               type="button"
-              className="rounded-full border border-[var(--border)] px-3.5 py-1.5 text-sm"
+              className="btn-ghost px-3.5 py-1.5 text-sm"
               onClick={handleExportBackup}
             >
               匯出備份
             </button>
-            <label className="cursor-pointer rounded-full border border-[var(--border)] px-3.5 py-1.5 text-sm">
+            <label className="btn-ghost min-h-8 px-3.5 py-1.5 text-sm">
               匯入備份
               <input
                 type="file"
@@ -2116,7 +2140,7 @@ export function App() {
               (confirmClear ? (
                 <button
                   type="button"
-                  className="rounded-full bg-[var(--accent)] px-3.5 py-1.5 text-sm font-medium text-[var(--on-accent)]"
+                  className="btn-primary px-3.5 py-1.5 text-sm"
                   onClick={() => {
                     clear.mutate();
                     setConfirmClear(false);
@@ -2129,7 +2153,8 @@ export function App() {
               ) : (
                 <button
                   type="button"
-                  className="rounded-full border border-[var(--border)] px-3.5 py-1.5 text-sm text-[var(--dim)]"
+                  className="btn-ghost px-3.5 py-1.5 text-sm text-[var(--dim)]"
+                  disabled={isEmpty}
                   onClick={() => setConfirmClear(true)}
                 >
                   清除
@@ -2137,76 +2162,91 @@ export function App() {
               ))}
           </div>
         )}
-        {showWeights && (
-          <div className="mt-2 max-w-xl">
-            <WeightsPanel weights={weights} onChange={setWeights} />
+        {panelOpen && showWeights && (
+          <div className="anim-fade mx-auto mt-2.5 w-full max-w-6xl">
+            <div className="max-w-xl">
+              <WeightsPanel weights={weights} onChange={setWeights} />
+            </div>
           </div>
         )}
-        {showImport && (
-          <div className="mt-2 max-w-xl">
-            <ImportCard
-              onImported={() => {
-                invalidate();
-                setMode("real");
-                setShowImport(false);
-                setCursor(null);
-                setSelected(null);
-              }}
-            />
+        {panelOpen && showImport && (
+          <div className="anim-fade mx-auto mt-2.5 w-full max-w-6xl">
+            <div className="max-w-xl">
+              <ImportCard
+                onImported={() => {
+                  invalidate();
+                  setMode("real");
+                  setShowImport(false);
+                  setCursor(null);
+                  setSelected(null);
+                }}
+              />
+            </div>
           </div>
         )}
         {(pendingBackup || backupNote) && (
-          <div className="mt-2 max-w-xl rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface)] p-3 text-sm">
-            {pendingBackup ? (
-              <>
-                <p>
-                  備份內容：自訂群組 {pendingBackup.manualCircles.length}{" "}
-                  個、圈子命名{" "}
-                  {Object.keys(pendingBackup.autoCircleNames).length} 個、
-                  {Object.keys(pendingBackup.memberships).length}{" "}
-                  位朋友的圈子歸屬與權重設定。還原會覆蓋目前的修改。
-                </p>
-                <div className="mt-2 flex gap-2">
-                  <button
-                    type="button"
-                    className="rounded-full bg-[var(--accent)] px-3.5 py-1.5 font-medium text-[var(--on-accent)]"
-                    onClick={handleApplyBackup}
-                    disabled={importBackupMut.isPending}
-                  >
-                    {importBackupMut.isPending ? "還原中…" : "確認還原"}
-                  </button>
-                  <button
-                    type="button"
-                    className="rounded-full border border-[var(--border)] bg-white px-3.5 py-1.5"
-                    onClick={() => setPendingBackup(null)}
-                  >
-                    取消
-                  </button>
-                </div>
-              </>
-            ) : (
-              <p className="text-[var(--dim)]">{backupNote}</p>
-            )}
+          <div className="anim-fade mx-auto mt-2.5 w-full max-w-6xl">
+            <div className="max-w-xl rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface)] p-3.5 text-sm">
+              {pendingBackup ? (
+                <>
+                  <p className="leading-relaxed">
+                    備份內容：自訂群組 {pendingBackup.manualCircles.length}{" "}
+                    個、圈子命名{" "}
+                    {Object.keys(pendingBackup.autoCircleNames).length} 個、
+                    {Object.keys(pendingBackup.memberships).length}{" "}
+                    位朋友的圈子歸屬與權重設定。還原會覆蓋目前的修改。
+                  </p>
+                  <div className="mt-2.5 flex gap-2">
+                    <button
+                      type="button"
+                      className="btn-primary px-3.5 py-1.5"
+                      onClick={handleApplyBackup}
+                      disabled={importBackupMut.isPending}
+                    >
+                      {importBackupMut.isPending ? "還原中…" : "確認還原"}
+                    </button>
+                    <button
+                      type="button"
+                      className="btn-ghost px-3.5 py-1.5"
+                      onClick={() => setPendingBackup(null)}
+                    >
+                      取消
+                    </button>
+                  </div>
+                </>
+              ) : (
+                <p className="text-[var(--dim)]">{backupNote}</p>
+              )}
+            </div>
           </div>
         )}
-        {showAvatars && (
-          <div className="mt-2 max-w-xl">
-            <AvatarImportCard
-              friends={data.friends.map((f) => ({
-                name: f.name,
-                profileUrl: f.profileUrl ?? null,
-              }))}
-              isDemo={mode === "demo"}
-              onImported={() =>
-                queryClient.invalidateQueries({ queryKey: ["avatars"] })
-              }
-            />
+        {panelOpen && showAvatars && (
+          <div className="anim-fade mx-auto mt-2.5 w-full max-w-6xl">
+            <div className="max-w-xl">
+              <AvatarImportCard
+                friends={data.friends.map((f) => ({
+                  name: f.name,
+                  profileUrl: f.profileUrl ?? null,
+                }))}
+                isDemo={mode === "demo"}
+                onImported={() =>
+                  queryClient.invalidateQueries({ queryKey: ["avatars"] })
+                }
+              />
+            </div>
           </div>
         )}
       </header>
 
       {/* Content area: fully below the header, never covered by it. */}
-      <div className="relative min-h-0 flex-1">
+      <div className="relative min-h-0 flex-1 overflow-hidden">
+        {isEmpty ? (
+          <NoDataState onImport={() => {
+            setPanelOpen(true);
+            setShowImport(true);
+          }} />
+        ) : (
+          <>
         {view === "graph" &&
           (scored.length === 0 ? (
             <EmptyViz />
@@ -2255,6 +2295,11 @@ export function App() {
             communityOf={effectiveCommunity.communityOf}
             selected={selected}
             onSelect={setSelected}
+            renderDetail={(name) =>
+              detailProps && detailProps.name === name ? (
+                <FriendDetail variant="inline" {...detailProps} />
+              ) : null
+            }
           />
         )}
         {view === "circles" && (
@@ -2288,22 +2333,23 @@ export function App() {
             onSelectFriend={setSelected}
           />
         )}
-        
+          </>
+        )}
 
-        {view === "graph" && mode === "real" && !selectedFriend && (
-          <p className="pointer-events-none absolute bottom-3 left-3 z-10 max-w-[70vw] rounded-full bg-white/80 px-3 py-1 text-[11px] leading-snug text-[var(--dim)] backdrop-blur">
+        {!isEmpty && view === "graph" && mode === "real" && !selectedFriend && (
+          <p className="pointer-events-none absolute bottom-3 left-3 z-10 max-w-[70vw] rounded-full border border-[var(--border)] bg-white/85 px-3 py-1 text-[11px] leading-snug text-[var(--dim)] shadow-sm backdrop-blur">
             朋友連帶與共同朋友為封存訊號推估（同貼文留言、共同群組對話），非 Facebook 官方數據
           </p>
         )}
 
-        {selectedFriend && selectedScore && detailProps && (
+        {!isEmpty && !detailInline && selectedFriend && selectedScore && detailProps && (
           <>
             {detailAsTooltip && anchor ? (
               <DetailTooltip anchor={anchor}>
                 <FriendDetail variant="tooltip" {...detailProps} />
               </DetailTooltip>
             ) : (
-              <div className="absolute inset-x-3 bottom-3 z-20 max-h-[54%] overflow-y-auto sm:inset-x-auto sm:right-3 sm:w-[340px] sm:max-h-[72%]">
+              <div className="anim-rise absolute inset-x-3 bottom-3 z-20 max-h-[54%] overflow-y-auto rounded-[var(--radius)] shadow-xl sm:inset-x-auto sm:right-3 sm:w-[340px] sm:max-h-[72%]">
                 <FriendDetail variant="card" {...detailProps} />
               </div>
             )}
@@ -2324,6 +2370,7 @@ export function App() {
           speed={playSpeed}
           onSpeedChange={setPlaySpeed}
           totals={monthlyTotals}
+          empty={isEmpty || monthBounds.max === null}
           onTogglePlay={() => {
             if (!playing && cursor !== null && monthBounds.max !== null && cursor >= monthBounds.max) {
               setCursor(monthBounds.min ?? 0);
@@ -2335,6 +2382,9 @@ export function App() {
             setCursor(idx);
           }}
         />
+      )}
+      {tourOpen && (
+        <Tour step={tourStep} onStep={setTourStep} onClose={closeTour} />
       )}
     </div>
   );
@@ -2352,11 +2402,7 @@ function ModeToggle({
   onChange: (m: "demo" | "real") => void;
 }) {
   return (
-    <div
-      className="flex rounded-full border border-[var(--border)] bg-white/90 p-1 shadow-sm backdrop-blur"
-      role="tablist"
-      aria-label="資料來源"
-    >
+    <div className="seg" role="tablist" aria-label="資料來源">
       {(
         [
           ["demo", "示範"],
@@ -2369,8 +2415,10 @@ function ModeToggle({
           role="tab"
           aria-selected={mode === key}
           aria-label={key === "demo" ? "示範資料" : label}
-          className={`rounded-full px-3 py-1 text-sm font-medium ${
-            mode === key ? "bg-[var(--gold)] text-[#23180a]" : "text-[var(--dim)]"
+          className={`rounded-full px-3.5 py-1 text-sm font-medium ${
+            mode === key
+              ? "bg-[var(--gold)] text-[#23180a] shadow-sm"
+              : "text-[var(--dim)] hover:bg-white hover:text-[var(--text)]"
           }`}
           onClick={() => onChange(key)}
         >
@@ -2961,6 +3009,7 @@ function Timeline({
   speed,
   onSpeedChange,
   totals,
+  empty = false,
   onTogglePlay,
   onSeek,
 }: {
@@ -2971,6 +3020,7 @@ function Timeline({
   speed: "slow" | "normal" | "fast";
   onSpeedChange: (s: "slow" | "normal" | "fast") => void;
   totals: Map<number, number>;
+  empty?: boolean;
   onTogglePlay: () => void;
   onSeek: (idx: number) => void;
 }) {
@@ -2987,6 +3037,7 @@ function Timeline({
   };
 
   const onPointerDown = (e: React.PointerEvent) => {
+    if (empty) return;
     draggingRef.current = true;
     (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
     onSeek(idxFromClientX(e.clientX));
@@ -2996,33 +3047,47 @@ function Timeline({
   const pctCenter = (idx: number) => ((idx - minIdx + 0.5) / span) * 100;
   const pct = (idx: number) => ((idx - minIdx) / span) * 100;
   const januries: number[] = [];
-  for (let idx = minIdx; idx <= maxIdx; idx++) {
-    if (idx % 12 === 0) januries.push(idx);
-  }
   const monthCells: number[] = [];
-  for (let idx = minIdx; idx <= maxIdx; idx++) monthCells.push(idx);
+  if (!empty) {
+    for (let idx = minIdx; idx <= maxIdx; idx++) {
+      if (idx % 12 === 0) januries.push(idx);
+      monthCells.push(idx);
+    }
+  }
 
   return (
     <footer
-      className="border-t border-[var(--border)] bg-white px-3 pb-safe pt-2"
+      className="shrink-0 border-t border-[var(--border)] bg-white px-3 pb-safe pt-2.5 sm:px-5"
       aria-label="時間軸"
     >
       <div className="mx-auto max-w-5xl">
-        <div className="flex items-center gap-3">
+        <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
           <button
             type="button"
-            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[var(--accent)] text-base text-[var(--on-accent)]"
+            className="btn-primary h-10 w-10 shrink-0 p-0"
             aria-label={playing ? "暫停逐月播放" : "播放逐月變化"}
+            disabled={empty}
             onClick={onTogglePlay}
           >
-            {playing ? "❚❚" : "▶"}
+            {playing ? (
+              <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden>
+                <rect x="2.5" y="2" width="3" height="10" rx="1" fill="currentColor" />
+                <rect x="8.5" y="2" width="3" height="10" rx="1" fill="currentColor" />
+              </svg>
+            ) : (
+              <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden>
+                <path d="M4 2.2 L12 7 L4 11.8 Z" fill="currentColor" strokeLinejoin="round" />
+              </svg>
+            )}
           </button>
-          <div className="font-display text-lg font-bold tabular-nums">
-            {fmtMonth(cursor)}
+          <div className="shrink-0 font-display text-lg font-bold tabular-nums">
+            {empty ? "—" : fmtMonth(cursor)}
           </div>
-          <span className="text-xs text-[var(--dim)]">截至此月・近一年</span>
+          <span className="hidden min-w-0 truncate text-xs text-[var(--dim)] min-[400px]:inline">
+            {empty ? "暫無資料" : "截至此月・近一年"}
+          </span>
           <div
-            className="ml-auto flex rounded-full border border-[var(--border)] bg-white p-0.5"
+            className="seg ml-auto shrink-0 p-0.5"
             role="group"
             aria-label="播放速度"
           >
@@ -3038,11 +3103,8 @@ function Timeline({
                 type="button"
                 aria-pressed={speed === key}
                 aria-label={`播放速度${label}`}
-                className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${
-                  speed === key
-                    ? "bg-[var(--accent)] text-[var(--on-accent)]"
-                    : "text-[var(--dim)]"
-                }`}
+                disabled={empty}
+                className="seg-btn min-h-7 px-2.5 py-0.5 text-xs"
                 onClick={() => onSpeedChange(key)}
               >
                 {label}
@@ -3053,7 +3115,9 @@ function Timeline({
 
         <div
           ref={trackRef}
-          className="relative mt-1 h-[3.6rem] touch-none select-none"
+          className={`relative mt-1 h-[3.6rem] touch-none select-none ${
+            empty ? "cursor-not-allowed opacity-50" : "cursor-pointer"
+          }`}
           role="group"
           aria-label="時間游標"
           onPointerDown={onPointerDown}
@@ -3099,6 +3163,10 @@ function Timeline({
           ))}
           {/* The single orange cursor: a line through the bars plus a
               chunky grip, month-snapped, with a wide touch target. */}
+          {empty && (
+            <div className="pointer-events-none absolute inset-x-0 top-[1.05rem] h-px bg-[var(--border)]" />
+          )}
+          {!empty && (<>
           <div
             className="pointer-events-none absolute top-0 h-9 w-0.5 -translate-x-1/2 bg-[var(--accent)]"
             style={{ left: `${pctCenter(cursor)}%` }}
@@ -3115,6 +3183,7 @@ function Timeline({
           >
             <span className="mt-0.5 h-8 w-3 rounded-full border-2 border-white bg-[var(--accent)] shadow-md" />
           </div>
+          </>)}
           {/* Year labels under each January tick; on long spans they are
               thinned to every other year so they stay readable. */}
           {januries
@@ -4646,7 +4715,7 @@ function BubbleCanvas({
   onSelect,
   onAnchor,
   onDismiss,
-  playing,
+  playing: _playing,
   communityOf,
 }: {
   friends: ScoredFriend[];
@@ -4866,9 +4935,85 @@ function BubbleCanvas({
 
 function EmptyViz() {
   return (
-    <div className="absolute inset-0 flex items-center justify-center p-8 text-center text-[var(--dim)]">
-      選取的期間內沒有互動紀錄，換一段時間試試。
+    <EmptyState
+      title="暫無資料"
+      hint="選取的期間內沒有互動紀錄，換一段時間試試。"
+    />
+  );
+}
+
+function CloseIcon() {
+  return (
+    <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden>
+      <path
+        d="M2 2 L10 10 M10 2 L2 10"
+        stroke="currentColor"
+        strokeWidth="1.6"
+        strokeLinecap="round"
+        fill="none"
+      />
+    </svg>
+  );
+}
+
+// Shared empty-state block: same card language as list rows / details.
+function EmptyState({
+  title,
+  hint,
+  action,
+}: {
+  title: string;
+  hint?: ReactNode;
+  action?: ReactNode;
+}) {
+  return (
+    <div className="anim-fade absolute inset-0 flex items-center justify-center overflow-y-auto bg-white p-4">
+      <div className="panel flex w-full max-w-sm flex-col items-center bg-[var(--surface)] px-6 py-8 text-center">
+        <span
+          aria-hidden
+          className="flex h-12 w-12 items-center justify-center rounded-full border border-[var(--border)] bg-white text-[var(--dim)]"
+        >
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
+            <circle cx="9" cy="9" r="3.2" stroke="currentColor" strokeWidth="1.5" />
+            <circle cx="16.5" cy="10.5" r="2.4" stroke="currentColor" strokeWidth="1.5" />
+            <path
+              d="M3.5 19c.8-3 3-4.6 5.5-4.6s4.7 1.6 5.5 4.6M14.5 15.2c.6-.3 1.3-.5 2-.5 2 0 3.6 1.3 4.2 3.8"
+              stroke="currentColor"
+              strokeWidth="1.5"
+              strokeLinecap="round"
+            />
+          </svg>
+        </span>
+        <p className="mt-3 font-display text-lg font-bold">{title}</p>
+        {hint && (
+          <p className="mt-1.5 text-sm leading-relaxed text-[var(--dim)]">{hint}</p>
+        )}
+        {action && <div className="mt-4">{action}</div>}
+      </div>
     </div>
+  );
+}
+
+function NoDataState({ onImport }: { onImport: () => void }) {
+  return (
+    <EmptyState
+      title="暫無資料"
+      hint={
+        <>
+          尚未匯入封存。在 Facebook「設定 → 帳號管理中心 → 你的資訊和權限 →
+          匯出你的資訊」申請 JSON 匯出，下載 ZIP 後從「更多 → 匯入封存」選進來即可。
+        </>
+      }
+      action={
+        <button
+          type="button"
+          className="btn-primary px-5 py-2 text-sm"
+          onClick={onImport}
+        >
+          匯入封存
+        </button>
+      }
+    />
   );
 }
 
@@ -4887,6 +5032,7 @@ function FriendsView({
   communityOf,
   selected,
   onSelect,
+  renderDetail,
 }: {
   scored: ScoredFriend[];
   rawFriends: Dataset["friends"];
@@ -4897,13 +5043,14 @@ function FriendsView({
   communityOf: Map<string, number>;
   selected: string | null;
   onSelect: (name: string | null) => void;
+  renderDetail: (name: string) => ReactNode;
 }) {
   const [mode, setMode] = useState<"score" | "mutual" | "neglected">("score");
   const [query, setQuery] = useState("");
   const [neglectFilter, setNeglectFilter] = useState<NeglectFilter>("all");
   return (
     <div className="absolute inset-0 flex flex-col bg-white">
-      <div className="mx-auto flex w-full max-w-3xl flex-col gap-2 px-4 pt-4 pb-2">
+      <div className="mx-auto flex w-full max-w-3xl flex-col gap-2.5 px-3 pt-4 pb-3 sm:px-4">
         {/* One single pill group: the three sort modes followed by the
             three neglect filters, all in one row/group (wrapping as a
             whole on narrow screens — never a horizontal scrollbar). The
@@ -4912,7 +5059,7 @@ function FriendsView({
             separate 全部 button — the 重要但被忽略 mode with no filter
             selected IS the full list. */}
         <div
-          className="flex w-full min-w-0 flex-wrap gap-1 rounded-3xl border border-[var(--border)] bg-white p-1 sm:rounded-full"
+          className="seg w-full min-w-0 flex-wrap rounded-2xl sm:rounded-full"
           role="tablist"
           aria-label="好友排序模式與被忽略篩選"
         >
@@ -4937,11 +5084,7 @@ function FriendsView({
                 type="button"
                 role="tab"
                 aria-selected={isActive}
-                className={`whitespace-nowrap rounded-full px-3 py-1 text-sm font-medium ${
-                  isActive
-                    ? "bg-[var(--accent)] text-[var(--on-accent)]"
-                    : "text-[var(--dim)]"
-                }`}
+                className="seg-btn px-3 py-1 text-sm"
                 onClick={() => {
                   setMode(key);
                   // 「重要但被忽略」 itself means "show all": entering the
@@ -4953,6 +5096,7 @@ function FriendsView({
               </button>
             );
           })}
+          <span aria-hidden className="mx-1 hidden w-px self-stretch bg-[var(--border)] sm:block" />
           {(
             [
               ["peak", "曾經熱絡"],
@@ -4967,11 +5111,7 @@ function FriendsView({
                 type="button"
                 role="tab"
                 aria-selected={active}
-                className={`whitespace-nowrap rounded-full px-2.5 py-1 text-sm font-medium ${
-                  active
-                    ? "bg-[var(--accent)] text-[var(--on-accent)]"
-                    : "text-[var(--dim)]"
-                }`}
+                className="seg-btn px-2.5 py-1 text-sm"
                 onClick={() => {
                   setMode("neglected");
                   setNeglectFilter(active ? "all" : key);
@@ -4982,16 +5122,28 @@ function FriendsView({
             );
           })}
         </div>
-        <input
-          type="search"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          placeholder="搜尋朋友"
-          aria-label="搜尋朋友"
-          className="w-full rounded-full border border-[var(--border)] bg-white px-4 py-1.5 text-sm outline-none"
-        />
+        <div className="relative">
+          <svg
+            aria-hidden
+            width="14"
+            height="14"
+            viewBox="0 0 16 16"
+            className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-[var(--dim)]"
+          >
+            <circle cx="7" cy="7" r="4.8" stroke="currentColor" strokeWidth="1.6" fill="none" />
+            <path d="M10.6 10.6 L14 14" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+          </svg>
+          <input
+            type="search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="搜尋朋友"
+            aria-label="搜尋朋友"
+            className="w-full rounded-full border border-[var(--border)] bg-white py-1.5 pl-9 pr-4 text-sm outline-none placeholder:text-[var(--dim)]/70"
+          />
+        </div>
       </div>
-      <div className="relative min-h-0 flex-1">
+      <div className="relative min-h-0 flex-1 border-t border-[var(--border)]">
         {mode === "neglected" ? (
           minIdx !== null ? (
             <NeglectedView
@@ -5001,7 +5153,9 @@ function FriendsView({
               minIdx={minIdx}
               neighbors={neighbors}
               communityOf={communityOf}
-              onSelectFriend={onSelect}
+              selected={selected}
+              onSelect={onSelect}
+              renderDetail={renderDetail}
               query={query}
               filter={neglectFilter}
             />
@@ -5014,6 +5168,7 @@ function FriendsView({
             neighbors={neighbors}
             selected={selected}
             onSelect={onSelect}
+            renderDetail={renderDetail}
             sortBy={mode}
             query={query}
           />
@@ -5023,11 +5178,30 @@ function FriendsView({
   );
 }
 
+// Inline friend detail under an expanded list row: same panel language
+// as the rows above/below, scrolled into view when it opens.
+function InlineDetail({ children }: { children: ReactNode }) {
+  const ref = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    ref.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  }, []);
+  return (
+    <div ref={ref} className="anim-fade bg-[var(--surface)] px-2 pb-3 sm:px-3">
+      <div className="panel overflow-hidden shadow-sm">{children}</div>
+    </div>
+  );
+}
+
+// Rows render in normal document flow (capped) so a row can expand its
+// detail in place; search reaches everyone beyond the cap.
+const RANK_ROW_CAP = 1000;
+
 function RankView({
   friends,
   neighbors,
   selected,
   onSelect,
+  renderDetail,
   sortBy,
   query,
 }: {
@@ -5035,13 +5209,11 @@ function RankView({
   neighbors: Map<string, Set<string>>;
   selected: string | null;
   onSelect: (name: string | null) => void;
+  renderDetail: (name: string) => ReactNode;
   sortBy: "score" | "mutual";
   query: string;
 }) {
-  const [scrollTop, setScrollTop] = useState(0);
-  const [viewH, setViewH] = useState(600);
   const scrollRef = useRef<HTMLDivElement | null>(null);
-  const listRef = useRef<HTMLDivElement | null>(null);
   const mutualOf = useCallback(
     (name: string) => neighbors.get(name)?.size ?? 0,
     [neighbors],
@@ -5055,7 +5227,7 @@ function RankView({
         : friends,
     [friends, sortBy, mutualOf],
   );
-  // Search index: precomputed lowercase names so filtering 20000 rows
+  // Search index: precomputed lowercase names so filtering long lists
   // per keystroke is a flat scan over plain strings.
   const searchIndex = useMemo(
     () => sorted.map((f) => ({ f, key: f.name.toLowerCase() })),
@@ -5064,7 +5236,6 @@ function RankView({
   const q = query.trim().toLowerCase();
   useEffect(() => {
     scrollRef.current?.scrollTo({ top: 0 });
-    setScrollTop(0);
   }, [q, sortBy]);
   const filtered = useMemo(
     () =>
@@ -5077,65 +5248,38 @@ function RankView({
     () => new Map(sorted.map((f, i) => [f.name, i])),
     [sorted],
   );
-  useEffect(() => {
-    if (scrollRef.current) setViewH(scrollRef.current.clientHeight);
-  }, []);
   if (friends.length === 0) return <EmptyViz />;
-  // Virtual scrolling: only the rows inside (plus a small overscan of)
-  // the viewport exist in the DOM, however long the full ranking is.
-  const ROW_H = 55;
-  const listTop = listRef.current?.offsetTop ?? 0;
-  const startIdx = Math.max(
-    0,
-    Math.floor((scrollTop - listTop) / ROW_H) - 6,
-  );
-  const endIdx = Math.min(
-    filtered.length,
-    Math.ceil((scrollTop - listTop + viewH) / ROW_H) + 6,
-  );
-  const windowRows = filtered.slice(startIdx, endIdx);
+  const rows = filtered.slice(0, RANK_ROW_CAP);
   return (
-    <div
-      ref={scrollRef}
-      className="absolute inset-0 overflow-y-auto bg-white"
-      onScroll={(e) => {
-        const el = e.currentTarget;
-        setScrollTop(el.scrollTop);
-        setViewH(el.clientHeight);
-      }}
-    >
-      <div className="mx-auto max-w-3xl px-4 pb-4 pt-4">
-        <div className="pb-2 text-right text-xs tabular-nums text-[var(--dim)]">
-          {filtered.length} / {friends.length} 人
+    <div ref={scrollRef} className="absolute inset-0 overflow-y-auto bg-white">
+      <div className="mx-auto max-w-3xl px-3 pb-6 pt-3 sm:px-4">
+        <div className="flex items-center justify-between px-1 pb-2 text-xs text-[var(--dim)]">
+          <span>點一下朋友展開明細，再點一次收合</span>
+          <span className="tabular-nums">
+            {filtered.length.toLocaleString()} / {friends.length.toLocaleString()} 人
+          </span>
         </div>
-        <div
-          ref={listRef}
-          className="relative"
-          style={{ height: filtered.length * ROW_H }}
-          role="list"
+        <ol
+          className="overflow-hidden rounded-[var(--radius)] border border-[var(--border)]"
           aria-label="朋友排行榜"
         >
-          {windowRows.map((f, wi) => {
+          {rows.map((f) => {
             const rank = rankOf.get(f.name) ?? 0;
+            const open = selected === f.name;
+            const detail = open ? renderDetail(f.name) : null;
             return (
-              <div
+              <li
                 key={f.name}
-                role="listitem"
-                className="absolute inset-x-0 border-b border-[var(--border)]"
-                style={{
-                  top: (startIdx + wi) * ROW_H,
-                  height: ROW_H,
-                }}
+                className="border-b border-[var(--border)] last:border-b-0"
               >
                 <button
                   type="button"
-                  className={`flex h-full w-full items-center gap-3 text-left ${
-                    selected === f.name ? "bg-[var(--surface)]" : ""
-                  }`}
-                  onClick={() => onSelect(selected === f.name ? null : f.name)}
+                  aria-expanded={open}
+                  className="list-row flex min-h-[3.4rem] w-full min-w-0 items-center gap-2.5 px-2.5 py-2 text-left sm:gap-3 sm:px-3"
+                  onClick={() => onSelect(open ? null : f.name)}
                 >
                   <span
-                    className={`w-7 shrink-0 text-center font-display text-lg font-bold ${
+                    className={`w-7 shrink-0 text-center font-display text-base font-bold tabular-nums ${
                       rank < 3 ? "text-[var(--gold)]" : "text-[var(--dim)]"
                     }`}
                   >
@@ -5145,26 +5289,57 @@ function RankView({
                   <span className="min-w-0 flex-1 truncate font-medium">
                     {f.name}
                   </span>
-                  <span className="shrink-0 text-sm text-[var(--dim)]">
+                  <span className="shrink-0 text-xs tabular-nums text-[var(--dim)]">
                     共同朋友 {mutualOf(f.name)}
                   </span>
-                  <span className="w-16 shrink-0 text-right font-display text-lg font-bold">
+                  <span className="w-14 shrink-0 text-right font-display text-base font-bold tabular-nums sm:w-16 sm:text-lg">
                     {sortBy === "mutual"
                       ? mutualOf(f.name)
                       : Math.round(f.score).toLocaleString()}
                   </span>
+                  <Chevron open={open} />
                 </button>
-              </div>
+                {detail && <InlineDetail>{detail}</InlineDetail>}
+              </li>
             );
           })}
-        </div>
+        </ol>
+        {filtered.length > rows.length && (
+          <p className="py-3 text-center text-xs text-[var(--dim)]">
+            只列出前 {rows.length.toLocaleString()} 位（共{" "}
+            {filtered.length.toLocaleString()} 位），其他朋友請用搜尋
+          </p>
+        )}
         {filtered.length === 0 && (
-          <p className="py-6 text-center text-sm text-[var(--dim)]">
+          <p className="py-8 text-center text-sm text-[var(--dim)]">
             找不到「{query.trim()}」
           </p>
         )}
       </div>
     </div>
+  );
+}
+
+function Chevron({ open }: { open: boolean }) {
+  return (
+    <svg
+      width="12"
+      height="12"
+      viewBox="0 0 12 12"
+      aria-hidden
+      className={`shrink-0 text-[var(--dim)] transition-transform duration-150 ${
+        open ? "rotate-180" : ""
+      }`}
+    >
+      <path
+        d="M3 4.5 L6 7.5 L9 4.5"
+        stroke="currentColor"
+        strokeWidth="1.5"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        fill="none"
+      />
+    </svg>
   );
 }
 
@@ -5620,93 +5795,184 @@ function PostAnalysis({
             這個小圈圈還沒有回應過任何貼文。
           </p>
         )}
-        {/* Single-post response composition. */}
-        {selectedPost && (
-          <div className="sticky bottom-3 z-10 mt-4 rounded-[var(--radius)] border border-[var(--border)] bg-white p-4 shadow-xl">
-            <div className="flex items-start justify-between gap-2">
-              <span className="text-xs tabular-nums text-[var(--dim)]">
-                {fmtDate(selectedPost.post.ts)}・總回應 {selectedPost.total}
-              </span>
-              <button
-                type="button"
-                aria-label="關閉貼文明細"
-                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-[var(--border)] p-0 text-[var(--dim)]"
-                onClick={() => setPostSel(null)}
-              >
-                <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden>
-                  <path
-                    d="M2 2 L10 10 M10 2 L2 10"
-                    stroke="currentColor"
-                    strokeWidth="1.6"
-                    strokeLinecap="round"
-                    fill="none"
-                  />
-                </svg>
-              </button>
-            </div>
-            <p className="mt-1.5 leading-relaxed">{selectedPost.post.text}</p>
-            <div className="mt-3 space-y-2">
-              {[...selectedPost.byCluster.entries()]
-                .sort((a, b) => b[1] - a[1])
-                .map(([c, n]) => (
-                  <div key={c}>
-                    <div className="flex justify-between text-sm">
-                      <span className="flex items-center gap-1.5">
-                        <span
-                          aria-hidden
-                          className="inline-block h-2.5 w-2.5 rounded-full"
-                          style={{ backgroundColor: communityColor(c) }}
-                        />
-                        {labelOf(c)}
-                      </span>
-                      <span className="text-[var(--dim)]">
-                        {n}・{Math.round((n / Math.max(1, selectedPost.total)) * 100)}%
-                      </span>
-                    </div>
-                    <div className="mt-1 h-2 overflow-hidden rounded-full bg-[var(--space-surface-alt)]">
-                      <div
-                        className="h-full rounded-full"
-                        style={{
-                          width: `${Math.max(2, (n / Math.max(1, selectedPost.total)) * 100)}%`,
-                          backgroundColor: communityColor(c),
-                        }}
-                      />
-                    </div>
-                  </div>
-                ))}
-            </div>
-            <h4 className="mt-4 text-sm font-bold">回應者</h4>
-            <div className="mt-2 flex max-h-44 flex-wrap gap-1.5 overflow-y-auto">
-              {[...selectedPost.post.responders]
-                .sort(
-                  (a, b) =>
-                    (communityOf.get(a.name) ?? -1) - (communityOf.get(b.name) ?? -1),
-                )
-                .slice(0, 80)
-                .map((r, i) => (
-                  <button
-                    key={`${r.name}-${i}`}
-                    type="button"
-                    className="flex items-center gap-1.5 rounded-full border border-[var(--border)] py-1 pl-1.5 pr-3 text-sm"
-                    onClick={() => onSelectFriend(r.name)}
-                  >
-                    <Avatar name={r.name} size={20} />
-                    {r.name}
-                    <span className="text-xs text-[var(--dim)]">
-                      {r.kind === "comment" ? "留言" : "讚"}
-                    </span>
-                  </button>
-                ))}
-              {selectedPost.post.responders.length > 80 && (
-                <span className="self-center text-xs text-[var(--dim)]">
-                  只顯示前 80 位（共 {selectedPost.post.responders.length} 位）
-                </span>
-              )}
-            </div>
-          </div>
-        )}
       </div>
+      {/* Single-post response composition: a full-screen modal. */}
+      {selectedPost && (
+        <PostModal
+          date={fmtDate(selectedPost.post.ts)}
+          text={selectedPost.post.text}
+          topics={selectedPost.post.topics}
+          total={selectedPost.total}
+          byCluster={selectedPost.byCluster}
+          responders={selectedPost.post.responders}
+          communityOf={communityOf}
+          labelOf={labelOf}
+          onClose={() => setPostSel(null)}
+          onSelectFriend={(name) => {
+            setPostSel(null);
+            onSelectFriend(name);
+          }}
+        />
+      )}
     </div>
+  );
+}
+
+function PostModal({
+  date,
+  text,
+  topics,
+  total,
+  byCluster,
+  responders,
+  communityOf,
+  labelOf,
+  onClose,
+  onSelectFriend,
+}: {
+  date: string;
+  text: string;
+  topics: string[];
+  total: number;
+  byCluster: Map<number, number>;
+  responders: PostView["responders"];
+  communityOf: Map<string, number>;
+  labelOf: (c: number) => string;
+  onClose: () => void;
+  onSelectFriend: (name: string) => void;
+}) {
+  const closeRef = useRef<HTMLButtonElement | null>(null);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onCloseRef.current();
+    };
+    window.addEventListener("keydown", onKey);
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    closeRef.current?.focus();
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      document.body.style.overflow = prevOverflow;
+    };
+  }, []);
+  const comments = responders.filter((r) => r.kind === "comment").length;
+  const sortedResponders = [...responders]
+    .sort(
+      (a, b) =>
+        (communityOf.get(a.name) ?? -1) - (communityOf.get(b.name) ?? -1),
+    )
+    .slice(0, 80);
+  return createPortal(
+    <div
+      className="anim-fade fixed inset-0 z-50 flex items-stretch justify-center bg-[#1d2436]/45 p-2 backdrop-blur-[2px] sm:p-6"
+      onClick={onClose}
+    >
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label="貼文明細"
+        className="anim-rise flex h-full w-full max-w-3xl flex-col overflow-hidden rounded-[var(--radius)] border border-[var(--border)] bg-white text-[var(--text)] shadow-2xl"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="flex shrink-0 items-center gap-3 border-b border-[var(--border)] px-4 py-3 sm:px-6">
+          <div className="min-w-0 flex-1">
+            <h2 className="font-display text-lg font-bold">貼文明細</h2>
+            <p className="text-xs tabular-nums text-[var(--dim)]">
+              {date}・總回應 {total.toLocaleString()}・留言 {comments.toLocaleString()}
+            </p>
+          </div>
+          <button
+            ref={closeRef}
+            type="button"
+            aria-label="關閉貼文明細"
+            className="btn-icon h-9 w-9"
+            onClick={onClose}
+          >
+            <CloseIcon />
+          </button>
+        </div>
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-5 sm:px-6">
+          <p className="whitespace-pre-wrap break-words text-[15px] leading-relaxed">
+            {text}
+          </p>
+          {topics.length > 0 && (
+            <div className="mt-3 flex flex-wrap gap-1.5">
+              {topics.map((t) => (
+                <span
+                  key={t}
+                  className="rounded-full bg-[var(--surface)] px-2.5 py-0.5 text-xs text-[var(--dim)]"
+                >
+                  #{t}
+                </span>
+              ))}
+            </div>
+          )}
+
+          <h3 className="mt-6 text-sm font-bold">各圈子回應比例</h3>
+          <div className="panel mt-2 space-y-3 bg-[var(--surface)] p-4">
+            {[...byCluster.entries()]
+              .sort((a, b) => b[1] - a[1])
+              .map(([c, n]) => (
+                <div key={c}>
+                  <div className="flex items-center justify-between gap-2 text-sm">
+                    <span className="flex min-w-0 items-center gap-1.5">
+                      <span
+                        aria-hidden
+                        className="inline-block h-2.5 w-2.5 shrink-0 rounded-full"
+                        style={{ backgroundColor: communityColor(c) }}
+                      />
+                      <span className="truncate">{labelOf(c)}</span>
+                    </span>
+                    <span className="shrink-0 tabular-nums text-[var(--dim)]">
+                      {n}・{Math.round((n / Math.max(1, total)) * 100)}%
+                    </span>
+                  </div>
+                  <div className="mt-1 h-2 overflow-hidden rounded-full bg-white">
+                    <div
+                      className="h-full rounded-full"
+                      style={{
+                        width: `${Math.max(2, (n / Math.max(1, total)) * 100)}%`,
+                        backgroundColor: communityColor(c),
+                      }}
+                    />
+                  </div>
+                </div>
+              ))}
+          </div>
+
+          <h3 className="mt-6 text-sm font-bold">
+            回應者
+            <span className="ml-1.5 font-normal tabular-nums text-[var(--dim)]">
+              {responders.length.toLocaleString()} 位
+            </span>
+          </h3>
+          <div className="mt-2 flex flex-wrap gap-1.5">
+            {sortedResponders.map((r, i) => (
+              <button
+                key={`${r.name}-${i}`}
+                type="button"
+                className="btn-ghost max-w-full py-1 pl-1.5 pr-3 text-sm font-normal"
+                onClick={() => onSelectFriend(r.name)}
+              >
+                <Avatar name={r.name} size={20} />
+                <span className="truncate">{r.name}</span>
+                <span className="shrink-0 text-xs text-[var(--dim)]">
+                  {r.kind === "comment" ? "留言" : "讚"}
+                </span>
+              </button>
+            ))}
+            {responders.length > 80 && (
+              <span className="self-center text-xs text-[var(--dim)]">
+                只顯示前 80 位（共 {responders.length} 位）
+              </span>
+            )}
+          </div>
+        </div>
+      </div>
+    </div>,
+    document.body,
   );
 }
 
@@ -6587,7 +6853,9 @@ function NeglectedView({
   minIdx,
   neighbors,
   communityOf,
-  onSelectFriend,
+  selected,
+  onSelect,
+  renderDetail,
   query,
   filter,
 }: {
@@ -6597,11 +6865,15 @@ function NeglectedView({
   minIdx: number;
   neighbors: Map<string, Set<string>>;
   communityOf: Map<string, number>;
-  onSelectFriend: (name: string) => void;
+  selected: string | null;
+  onSelect: (name: string | null) => void;
+  renderDetail: (name: string) => ReactNode;
   query: string;
   filter: NeglectFilter;
 }) {
-  const [expanded, setExpanded] = useState<string | null>(null);
+  // The expanded row IS the selected friend: one tap opens the decline
+  // curve and the full friend detail right under the row.
+  const expanded = selected;
   // One-line explanation of the 被忽略指數， shown while hovering /
   // after tapping the score label in any row.
   const [helpOpen, setHelpOpen] = useState(false);
@@ -6741,37 +7013,42 @@ function NeglectedView({
   ).slice(0, 100);
   return (
     <div className="absolute inset-0 overflow-y-auto bg-white">
-      <div className="mx-auto max-w-3xl px-4 pb-6 pt-4">
+      <div className="mx-auto max-w-3xl px-3 pb-6 pt-3 sm:px-4">
+        <div className="flex items-center justify-between px-1 pb-2 text-xs text-[var(--dim)]">
+          <span>點一下朋友展開明細，再點一次收合</span>
+          <span className="tabular-nums">{shown.length} 位</span>
+        </div>
         {helpOpen && (
-          <p className="pb-1 text-xs leading-snug text-[var(--dim)]">
+          <p className="anim-fade mb-2 rounded-lg bg-[var(--surface)] px-3 py-2 text-xs leading-snug text-[var(--dim)]">
             被忽略指數（0–100）：歷史高峰、共同朋友、橋樑角色、對方主動程度、距最後互動時間與衰退幅度加權的綜合分數。
           </p>
         )}
-        {shown.length === 0 && (
-          <p className="py-8 text-center text-sm text-[var(--dim)]">
-            這個條件下沒有符合的朋友。
-          </p>
-        )}
-        <ol className="mt-2 divide-y divide-[var(--border)]">
-          {shown.map((info, i) => (
-            <li key={info.name}>
+        {shown.length === 0 ? (
+          <div className="panel bg-[var(--surface)] px-6 py-10 text-center">
+            <p className="font-display text-base font-bold">暫無資料</p>
+            <p className="mt-1 text-sm text-[var(--dim)]">
+              這個條件下沒有符合的朋友。
+            </p>
+          </div>
+        ) : (
+        <ol className="overflow-hidden rounded-[var(--radius)] border border-[var(--border)]">
+          {shown.map((info, i) => {
+            const open = expanded === info.name;
+            const detail = open ? renderDetail(info.name) : null;
+            return (
+            <li
+              key={info.name}
+              className="border-b border-[var(--border)] last:border-b-0"
+            >
               <button
                 type="button"
-                className={`block w-full py-3 text-left ${
-                  expanded === info.name ? "bg-[var(--surface)]" : ""
-                }`}
-                aria-expanded={expanded === info.name}
-                onClick={() => {
-                  const opening = expanded !== info.name;
-                  setExpanded(opening ? info.name : null);
-                  // One click does both: expand the row AND open the
-                  // friend detail card — no second 「看明細」 tap.
-                  if (opening) onSelectFriend(info.name);
-                }}
+                className="list-row block w-full px-2.5 py-3 text-left sm:px-3"
+                aria-expanded={open}
+                onClick={() => onSelect(open ? null : info.name)}
               >
-                <span className="flex items-center gap-3">
+                <span className="flex min-w-0 items-center gap-2.5 sm:gap-3">
                   <span
-                    className={`w-7 shrink-0 text-center font-display text-lg font-bold ${
+                    className={`w-7 shrink-0 text-center font-display text-base font-bold tabular-nums ${
                       i < 3 ? "text-[var(--gold)]" : "text-[var(--dim)]"
                     }`}
                   >
@@ -6782,14 +7059,14 @@ function NeglectedView({
                     <span className="block truncate font-medium">
                       {info.name}
                     </span>
-                    <span className="block text-xs tabular-nums text-[var(--dim)]">
+                    <span className="block truncate text-xs tabular-nums text-[var(--dim)]">
                       最後互動{" "}
                       {info.lastIdx === null ? "—" : fmtMonth(info.lastIdx)}
                       ・高峰 {fmtMonth(info.peakMonthIdx)}
                     </span>
                   </span>
                   <span
-                    className="flex shrink-0 flex-col items-end"
+                    className="flex shrink-0 cursor-help flex-col items-end"
                     title="被忽略指數（0–100）：歷史高峰、共同朋友、橋樑角色、對方主動程度、距最後互動時間與衰退幅度加權"
                     onMouseEnter={() => setHelpOpen(true)}
                     onMouseLeave={() => setHelpOpen(false)}
@@ -6798,20 +7075,21 @@ function NeglectedView({
                       setHelpOpen((v) => !v);
                     }}
                   >
-                    <span className="font-display text-lg font-bold leading-none">
+                    <span className="font-display text-lg font-bold leading-none tabular-nums">
                       {Math.round(info.score * 100)}
                     </span>
                     <span className="mt-1 text-[10px] leading-none text-[var(--dim)]">
                       被忽略指數
                     </span>
                   </span>
+                  <Chevron open={open} />
                 </span>
                 {info.tags.length > 0 && (
-                  <span className="mt-2 flex flex-wrap gap-1.5 pl-10">
+                  <span className="mt-2 flex flex-wrap gap-1.5 pl-[2.375rem] sm:pl-10">
                     {info.tags.map((t) => (
                       <span
                         key={t}
-                        className="rounded-full bg-[var(--surface)] px-2.5 py-0.5 text-xs text-[var(--dim)]"
+                        className="rounded-full border border-[var(--border)] bg-white px-2.5 py-0.5 text-xs text-[var(--dim)]"
                       >
                         {t}
                       </span>
@@ -6819,28 +7097,33 @@ function NeglectedView({
                   </span>
                 )}
               </button>
-              {expanded === info.name && (
-                <div className="pb-4 pl-10 pr-1">
-                  <MonthlySparkline
-                    months={info.months}
-                    weights={weights}
-                    minIdx={minIdx}
-                    maxIdx={cursorIdx}
-                  />
-                  <div className="mt-2">
-                    <span className="text-xs tabular-nums text-[var(--dim)]">
+              {open && (
+                <div className="anim-fade bg-[var(--surface)] px-2 pb-3 sm:px-3">
+                  <div className="px-1 pb-3 pt-1">
+                    <MonthlySparkline
+                      months={info.months}
+                      weights={weights}
+                      minIdx={minIdx}
+                      maxIdx={cursorIdx}
+                    />
+                    <p className="mt-1.5 text-xs tabular-nums text-[var(--dim)]">
                       高峰一年 {Math.round(info.peak12)} 分・近一年{" "}
                       {Math.round(info.recent12)} 分・他主動{" "}
                       {info.receivedAll} 次／我主動 {info.givenAll} 次
-                    </span>
+                    </p>
                   </div>
+                  {detail && (
+                    <div className="panel overflow-hidden shadow-sm">{detail}</div>
+                  )}
                 </div>
               )}
             </li>
-          ))}
+            );
+          })}
         </ol>
+        )}
         {infos.length > shown.length && (
-          <p className="py-3 text-center text-sm text-[var(--dim)]">
+          <p className="py-3 text-center text-xs text-[var(--dim)]">
             只顯示前 {shown.length} 位（共 {infos.length} 位符合）
           </p>
         )}
@@ -7098,9 +7381,9 @@ function FriendHistoryChart({
         const sel = periods.find((p) => p.key === selPeriodKey);
         if (!sel) return null;
         const parts = HISTORY_CATEGORIES.filter(
-          (c, ci) => (sel.values[ci] ?? 0) > 0,
+          (_c, ci) => (sel.values[ci] ?? 0) > 0,
         ).map(
-          (c, ci) => `${c.label} ${sel.values[HISTORY_CATEGORIES.indexOf(c)] ?? 0}`,
+          (c) => `${c.label} ${sel.values[HISTORY_CATEGORIES.indexOf(c)] ?? 0}`,
         );
         return (
           <p className="mt-1.5 text-xs text-[var(--dim)]">
@@ -7489,7 +7772,7 @@ function FriendDetail({
   onClose,
   variant = "card",
 }: {
-  variant?: "card" | "tooltip";
+  variant?: "card" | "tooltip" | "inline";
   name: string;
   months: FriendMonth[];
   profileUrl: string | null;
@@ -7534,21 +7817,23 @@ function FriendDetail({
       className={
         variant === "tooltip"
           ? "p-4 pt-1"
-          : "rounded-[var(--radius)] border border-[var(--border)] bg-white p-4 shadow-xl"
+          : variant === "inline"
+            ? "bg-white p-4 sm:p-5"
+            : "rounded-[var(--radius)] border border-[var(--border)] bg-white p-4"
       }
     >
       <div className="flex items-start justify-between gap-2">
-        <div className="flex items-center gap-3">
+        <div className="flex min-w-0 flex-1 items-start gap-3">
           <Avatar name={name} size={44} />
-          <div>
-            <h2 className="font-display text-xl font-bold">{name}</h2>
-            <p className="text-sm text-[var(--dim)]">
+          <div className="min-w-0 flex-1">
+            <h2 className="truncate font-display text-xl font-bold">{name}</h2>
+            <p className="text-sm tabular-nums text-[var(--dim)]">
               第 {rank} 名 · {Math.round(scored.score).toLocaleString()} 分
             </p>
-            <p className="mt-0.5 flex items-center gap-1.5 text-sm text-[var(--dim)]">
+            <p className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-sm tabular-nums text-[var(--dim)]">
               <span
                 aria-hidden
-                className="inline-block h-2.5 w-2.5 rounded-full"
+                className="inline-block h-2.5 w-2.5 shrink-0 rounded-full"
                 style={{ backgroundColor: communityColor(community) }}
               />
               {communityLabel}（{communitySize} 人）
@@ -7562,7 +7847,7 @@ function FriendDetail({
                 id="fd-circle"
                 value={membership.primary}
                 onChange={(e) => onSetPrimary(e.target.value)}
-                className="min-w-0 flex-1 rounded-full border border-[var(--border)] bg-white px-3 py-1 text-sm"
+                className="min-w-0 max-w-[240px] flex-1 rounded-full border border-[var(--border)] bg-white px-3 py-1 text-sm hover:border-[var(--dim)]/50"
               >
                 <option value={autoKeyValue}>自動分群（{autoLabel}）</option>
                 {circleOptions
@@ -7584,7 +7869,7 @@ function FriendDetail({
                   {keyLabel(k)}
                   <button
                     type="button"
-                    className="rounded-full border border-[var(--border)] bg-white px-1.5 py-0.5 text-[11px]"
+                    className="btn-ghost min-h-6 px-1.5 py-0.5 text-[11px]"
                     onClick={() => onSetPrimary(k)}
                   >
                     設為主
@@ -7592,7 +7877,7 @@ function FriendDetail({
                   <button
                     type="button"
                     aria-label={`把 ${name} 移出附加圈子 ${keyLabel(k)}`}
-                    className="px-1 text-[var(--dim)]"
+                    className="min-h-6 rounded-full px-1 text-[var(--dim)] hover:text-[var(--accent)]"
                     onClick={() => onRemoveSecondary(k)}
                   >
                     ✕
@@ -7605,7 +7890,7 @@ function FriendDetail({
                 onChange={(e) => {
                   if (e.target.value) onAddSecondary(e.target.value);
                 }}
-                className="min-w-0 max-w-[150px] flex-1 rounded-full border border-[var(--border)] bg-white px-2.5 py-1 text-xs"
+                className="min-w-0 max-w-[150px] flex-1 rounded-full border border-[var(--border)] bg-white px-2.5 py-1 text-xs hover:border-[var(--dim)]/50"
               >
                 <option value="">＋加入…</option>
                 {circleOptions
@@ -7626,7 +7911,7 @@ function FriendDetail({
                 href={profileUrl}
                 target="_blank"
                 rel="noreferrer"
-                className="mt-1 inline-block text-sm font-medium text-[var(--accent)] underline"
+                className="mt-1.5 inline-block text-sm font-medium text-[var(--accent)] underline-offset-2 hover:underline"
               >
                 前往個人頁 ↗
               </a>
@@ -7640,18 +7925,10 @@ function FriendDetail({
         <button
           type="button"
           aria-label="關閉朋友明細"
-          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-[var(--border)] p-0 text-[var(--dim)]"
+          className="btn-icon"
           onClick={onClose}
         >
-          <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden>
-            <path
-              d="M2 2 L10 10 M10 2 L2 10"
-              stroke="currentColor"
-              strokeWidth="1.6"
-              strokeLinecap="round"
-              fill="none"
-            />
-          </svg>
+          <CloseIcon />
         </button>
       </div>
 
@@ -7660,7 +7937,7 @@ function FriendDetail({
           <div key={r.label}>
             <div className="flex justify-between text-sm">
               <span>{r.label}</span>
-              <span className="text-[var(--dim)]">
+              <span className="tabular-nums text-[var(--dim)]">
                 {r.value.toLocaleString()} 次 ×{r.weight}
               </span>
             </div>
@@ -7678,7 +7955,7 @@ function FriendDetail({
         <button
           type="button"
           onClick={() => setHistOpen(true)}
-          className="mt-5 w-full rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-left text-sm font-bold"
+          className="btn-ghost mt-5 w-full justify-between rounded-[var(--radius)] bg-[var(--surface)] px-3 py-2 text-left text-sm font-bold"
         >
           歷年互動長條圖（展開）
         </button>
@@ -7691,7 +7968,7 @@ function FriendDetail({
         />
       )}
 
-      {variant === "card" && linked.length > 0 && (
+      {variant !== "tooltip" && linked.length > 0 && (
         <>
           <h3 className="mt-5 text-sm font-bold">
             共同朋友{mutualCount > linked.length ? `（共 ${mutualCount} 位）` : ""}
@@ -7701,7 +7978,7 @@ function FriendDetail({
               <button
                 key={l.other}
                 type="button"
-                className="flex items-center gap-1.5 rounded-full border border-[var(--border)] py-1 pl-1.5 pr-3 text-sm"
+                className="btn-ghost max-w-full py-1 pl-1.5 pr-3 text-sm font-normal"
                 onClick={() => onSelect(l.other)}
               >
                 <Avatar name={l.other} size={20} />
