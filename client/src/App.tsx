@@ -959,15 +959,15 @@ function CanvasStage({
         }}
         onDoubleClick={fitAnimated}
       />
-      <div className="pointer-events-none absolute bottom-2 left-2 z-10 hidden rounded-full bg-white/70 px-2 py-0.5 text-[11px] text-[var(--dim)] sm:block">
+      <div className="pointer-events-none absolute bottom-2 left-2 z-10 hidden rounded-md bg-white/70 px-2 py-0.5 text-[11px] text-[var(--dim)] sm:block">
         空白鍵＋拖曳平移
       </div>
-      <div className="absolute right-3 top-3 z-10 flex items-center gap-0.5 rounded-full border border-[var(--border)] bg-white/85 p-1 shadow-sm backdrop-blur">
+      <div className="absolute right-3 top-3 z-10 flex items-center gap-0.5 rounded-md border border-[var(--border)] bg-white/85 p-1 shadow-sm backdrop-blur">
         <button
           type="button"
           aria-label="放大"
           onClick={() => zoomBy(1.5)}
-          className="flex h-8 w-8 items-center justify-center rounded-full text-lg leading-none"
+          className="flex h-8 w-8 items-center justify-center rounded-md text-lg leading-none"
         >
           ＋
         </button>
@@ -975,7 +975,7 @@ function CanvasStage({
           type="button"
           aria-label="縮小"
           onClick={() => zoomBy(1 / 1.5)}
-          className="flex h-8 w-8 items-center justify-center rounded-full text-lg leading-none"
+          className="flex h-8 w-8 items-center justify-center rounded-md text-lg leading-none"
         >
           －
         </button>
@@ -994,7 +994,7 @@ function CanvasStage({
           type="button"
           aria-label="回到全景"
           onClick={fitAnimated}
-          className="rounded-full px-2.5 py-1 text-sm"
+          className="rounded-md px-2.5 py-1 text-sm"
         >
           全景
         </button>
@@ -1908,14 +1908,14 @@ export function App() {
         <div className="mt-4 flex gap-2">
           <button
             type="button"
-            className="rounded-full bg-[var(--accent)] px-5 py-2 font-medium text-[var(--on-accent)]"
+            className="rounded-md bg-[var(--accent)] px-5 py-2 font-medium text-[var(--on-accent)]"
             onClick={() => dataset.refetch()}
           >
             重新載入
           </button>
           <button
             type="button"
-            className="rounded-full border border-[var(--border)] px-5 py-2"
+            className="rounded-md border border-[var(--border)] px-5 py-2"
             onClick={() => setMode("demo")}
           >
             先看示範資料
@@ -2007,7 +2007,7 @@ export function App() {
             FB1000
           </span>
           {mode === "demo" && (
-            <span className="shrink-0 rounded-full bg-[var(--accent)] px-2 py-0.5 text-[11px] font-bold leading-4 text-white">
+            <span className="shrink-0 rounded-md bg-[var(--accent)] px-2 py-0.5 text-[11px] font-bold leading-4 text-white">
               示範資料
             </span>
           )}
@@ -2337,7 +2337,7 @@ export function App() {
         )}
 
         {!isEmpty && view === "graph" && mode === "real" && !selectedFriend && (
-          <p className="pointer-events-none absolute bottom-3 left-3 z-10 max-w-[70vw] rounded-full border border-[var(--border)] bg-white/85 px-3 py-1 text-[11px] leading-snug text-[var(--dim)] shadow-sm backdrop-blur">
+          <p className="pointer-events-none absolute bottom-3 left-3 z-10 max-w-[70vw] rounded-md border border-[var(--border)] bg-white/85 px-3 py-1 text-[11px] leading-snug text-[var(--dim)] shadow-sm backdrop-blur">
             朋友連帶與共同朋友為封存訊號推估（同貼文留言、共同群組對話），非 Facebook 官方數據
           </p>
         )}
@@ -2415,7 +2415,7 @@ function ModeToggle({
           role="tab"
           aria-selected={mode === key}
           aria-label={key === "demo" ? "示範資料" : label}
-          className={`rounded-full px-3.5 py-1 text-sm font-medium ${
+          className={`rounded-md px-3.5 py-1 text-sm font-medium ${
             mode === key
               ? "bg-[var(--accent)] text-white shadow-sm"
               : "text-[var(--dim)] hover:bg-white hover:text-[var(--text)]"
@@ -2781,7 +2781,7 @@ function AvatarImportCard({
             }}
             onClick={(e) => e.preventDefault()}
             title="拖到書籤列，不要直接點"
-            className="mx-1 inline-block rounded-full bg-[var(--accent)] px-3 py-1 text-xs font-medium text-[var(--on-accent)]"
+            className="mx-1 inline-block rounded-md bg-[var(--accent)] px-3 py-1 text-xs font-medium text-[var(--on-accent)]"
           >
             抓 FB 朋友頭像
           </a>
@@ -2795,7 +2795,7 @@ function AvatarImportCard({
       <p className="mt-2 text-xs leading-relaxed text-[var(--dim)]">
         擷取與對應全程只在你自己的瀏覽器本機完成，不上傳到任何地方；頭像只在你按下「確認匯入」後才存進這個頁面。
       </p>
-      <label className="mt-3 inline-block cursor-pointer rounded-full border border-[var(--border)] px-4 py-1.5 text-sm">
+      <label className="mt-3 inline-block cursor-pointer rounded-md border border-[var(--border)] px-4 py-1.5 text-sm">
         選擇 avatars.json
         <input
           type="file"
@@ -2835,7 +2835,7 @@ function AvatarImportCard({
                 onChange={(e) =>
                   setResolutions((s) => ({ ...s, [i]: e.target.value }))
                 }
-                className="min-w-0 flex-1 rounded-full border border-[var(--border)] bg-white px-3 py-1 text-sm"
+                className="min-w-0 flex-1 rounded-md border border-[var(--border)] bg-white px-3 py-1 text-sm"
               >
                 <option value="">跳過這位</option>
                 {c.candidates.map((name) => (
@@ -2849,7 +2849,7 @@ function AvatarImportCard({
           <button
             type="button"
             disabled={busy}
-            className="mt-3 rounded-full bg-[var(--accent)] px-4 py-1.5 text-sm font-medium text-[var(--on-accent)] disabled:opacity-50"
+            className="mt-3 rounded-md bg-[var(--accent)] px-4 py-1.5 text-sm font-medium text-[var(--on-accent)] disabled:opacity-50"
             onClick={() => void confirmImport()}
           >
             {busy ? "匯入中…" : "確認匯入"}
@@ -2925,7 +2925,7 @@ function ImportCard({ onImported }: { onImported: () => void }) {
       <button
         type="button"
         disabled={busy}
-        className="mt-3 rounded-full bg-[var(--accent)] px-6 py-2.5 font-medium text-[var(--on-accent)] disabled:opacity-50"
+        className="mt-3 rounded-md bg-[var(--accent)] px-6 py-2.5 font-medium text-[var(--on-accent)] disabled:opacity-50"
         onClick={() => fileRef.current?.click()}
       >
         {busy ? "處理中…" : "選擇封存檔案"}
@@ -5010,7 +5010,7 @@ function EmptyState({
       <div className="panel flex w-full max-w-sm flex-col items-center bg-[var(--surface)] px-6 py-8 text-center">
         <span
           aria-hidden
-          className="flex h-12 w-12 items-center justify-center rounded-full border border-[var(--border)] bg-white text-[var(--dim)]"
+          className="flex h-12 w-12 items-center justify-center rounded-md border border-[var(--border)] bg-white text-[var(--dim)]"
         >
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
             <circle cx="9" cy="9" r="3.2" stroke="currentColor" strokeWidth="1.5" />
@@ -5098,7 +5098,7 @@ function FriendsView({
             separate 全部 button — the 重要但被忽略 mode with no filter
             selected IS the full list. */}
         <div
-          className="seg w-full min-w-0 flex-wrap rounded-2xl sm:rounded-full"
+          className="seg w-full min-w-0 flex-wrap rounded-md"
           role="tablist"
           aria-label="好友排序模式與被忽略篩選"
         >
@@ -5178,7 +5178,7 @@ function FriendsView({
             onChange={(e) => setQuery(e.target.value)}
             placeholder="搜尋朋友"
             aria-label="搜尋朋友"
-            className="w-full rounded-full border border-[var(--border)] bg-white py-1.5 pl-9 pr-4 text-sm outline-none placeholder:text-[var(--dim)]/70"
+            className="w-full rounded-md border border-[var(--border)] bg-white py-1.5 pl-9 pr-4 text-sm outline-none placeholder:text-[var(--dim)]/70"
           />
         </div>
       </div>
@@ -5624,7 +5624,7 @@ function PostAnalysis({
         <div className="flex items-center justify-between gap-2">
           <h2 className="font-display text-lg font-bold">各小圈圈回應量</h2>
           <div
-            className="flex gap-1 rounded-full border border-[var(--border)] bg-white p-1"
+            className="flex gap-1 rounded-md border border-[var(--border)] bg-white p-1"
             role="tablist"
             aria-label="圖表粒度"
           >
@@ -5639,7 +5639,7 @@ function PostAnalysis({
                 type="button"
                 role="tab"
                 aria-selected={granularity === key}
-                className={`rounded-full px-3 py-1 text-sm font-medium ${
+                className={`rounded-md px-3 py-1 text-sm font-medium ${
                   granularity === key
                     ? "bg-[var(--accent)] text-[var(--on-accent)]"
                     : "text-[var(--dim)]"
@@ -5713,7 +5713,7 @@ function PostAnalysis({
           <button
             type="button"
             aria-pressed={clusterSel === null}
-            className={`rounded-full border px-3 py-1 text-sm ${
+            className={`rounded-md border px-3 py-1 text-sm ${
               clusterSel === null
                 ? "border-[var(--accent)] bg-[var(--accent)] font-medium text-[var(--on-accent)]"
                 : "border-[var(--border)] text-[var(--dim)]"
@@ -5727,7 +5727,7 @@ function PostAnalysis({
               key={c}
               type="button"
               aria-pressed={clusterSel === c}
-              className={`flex items-center gap-1.5 rounded-full border px-3 py-1 text-sm ${
+              className={`flex items-center gap-1.5 rounded-md border px-3 py-1 text-sm ${
                 clusterSel === c
                   ? "border-[var(--accent)] bg-[var(--surface)] font-medium"
                   : "border-[var(--border)] text-[var(--dim)]"
@@ -5754,7 +5754,7 @@ function PostAnalysis({
               {topicChips.map(([t, n]) => (
                 <span
                   key={t}
-                  className="rounded-full bg-[var(--surface)] px-3 py-1 text-sm"
+                  className="rounded-md bg-[var(--surface)] px-3 py-1 text-sm"
                 >
                   #{t}
                   <span className="ml-1 text-xs text-[var(--dim)]">×{n}</span>
@@ -5813,7 +5813,7 @@ function PostAnalysis({
                     {e.post.topics.map((t) => (
                       <span
                         key={t}
-                        className="rounded-full bg-[var(--surface)] px-2 py-0.5 text-xs text-[var(--dim)]"
+                        className="rounded-md bg-[var(--surface)] px-2 py-0.5 text-xs text-[var(--dim)]"
                       >
                         #{t}
                       </span>
@@ -5941,7 +5941,7 @@ function PostModal({
               {topics.map((t) => (
                 <span
                   key={t}
-                  className="rounded-full bg-[var(--surface)] px-2.5 py-0.5 text-xs text-[var(--dim)]"
+                  className="rounded-md bg-[var(--surface)] px-2.5 py-0.5 text-xs text-[var(--dim)]"
                 >
                   #{t}
                 </span>
@@ -6117,15 +6117,15 @@ function MemberRow({
         <span
           className={
             isPrimaryHere
-              ? "shrink-0 rounded-full bg-[var(--accent)] px-2 py-0.5 text-[11px] font-medium text-[var(--on-accent)]"
-              : "shrink-0 rounded-full bg-[var(--surface)] px-2 py-0.5 text-[11px] text-[var(--dim)]"
+              ? "shrink-0 rounded-md bg-[var(--accent)] px-2 py-0.5 text-[11px] font-medium text-[var(--on-accent)]"
+              : "shrink-0 rounded-md bg-[var(--surface)] px-2 py-0.5 text-[11px] text-[var(--dim)]"
           }
         >
           {isPrimaryHere ? "主圈子" : "附加"}
         </span>
         <button
           type="button"
-          className="shrink-0 rounded-full border border-[var(--border)] px-2.5 py-1 text-xs"
+          className="shrink-0 rounded-md border border-[var(--border)] px-2.5 py-1 text-xs"
           aria-expanded={open}
           onClick={onToggleOpen}
         >
@@ -6157,7 +6157,7 @@ function MemberRow({
             onChange={(e) => {
               if (e.target.value) onSetPrimary(member.name, e.target.value);
             }}
-            className="min-w-0 flex-1 rounded-full border border-[var(--border)] bg-white px-3 py-1 text-sm"
+            className="min-w-0 flex-1 rounded-md border border-[var(--border)] bg-white px-3 py-1 text-sm"
           >
             <option value="">移動主圈子到…</option>
             {moveOptions.map((o) => (
@@ -6172,7 +6172,7 @@ function MemberRow({
             onChange={(e) => {
               if (e.target.value) onAddSecondary(member.name, e.target.value);
             }}
-            className="min-w-0 flex-1 rounded-full border border-[var(--border)] bg-white px-3 py-1 text-sm"
+            className="min-w-0 flex-1 rounded-md border border-[var(--border)] bg-white px-3 py-1 text-sm"
           >
             <option value="">加入附加圈子…</option>
             {addOptions.map((o) => (
@@ -6184,7 +6184,7 @@ function MemberRow({
           {!isPrimaryHere && (
             <button
               type="button"
-              className="rounded-full bg-[var(--accent)] px-3 py-1 text-xs font-medium text-[var(--on-accent)]"
+              className="rounded-md bg-[var(--accent)] px-3 py-1 text-xs font-medium text-[var(--on-accent)]"
               onClick={() => onSetPrimary(member.name, group.key)}
             >
               設為主圈子
@@ -6192,7 +6192,7 @@ function MemberRow({
           )}
           <button
             type="button"
-            className="rounded-full border border-[var(--border)] px-3 py-1 text-xs text-[var(--dim)]"
+            className="rounded-md border border-[var(--border)] px-3 py-1 text-xs text-[var(--dim)]"
             onClick={() => onClearMembership(member.name)}
           >
             清除手動設定
@@ -6302,18 +6302,18 @@ function GroupCard({
               onKeyDown={(e) => {
                 if (e.key === "Enter") onSaveEdit();
               }}
-              className="min-w-0 flex-1 rounded-full border border-[var(--border)] px-3 py-1 text-sm outline-none"
+              className="min-w-0 flex-1 rounded-md border border-[var(--border)] px-3 py-1 text-sm outline-none"
             />
             <button
               type="button"
-              className="rounded-full bg-[var(--accent)] px-3 py-1 text-sm font-medium text-[var(--on-accent)]"
+              className="rounded-md bg-[var(--accent)] px-3 py-1 text-sm font-medium text-[var(--on-accent)]"
               onClick={onSaveEdit}
             >
               儲存
             </button>
             <button
               type="button"
-              className="rounded-full border border-[var(--border)] px-3 py-1 text-sm text-[var(--dim)]"
+              className="rounded-md border border-[var(--border)] px-3 py-1 text-sm text-[var(--dim)]"
               onClick={onCancelEdit}
             >
               取消
@@ -6321,7 +6321,7 @@ function GroupCard({
             {!manual && group.named && (
               <button
                 type="button"
-                className="rounded-full border border-[var(--border)] px-3 py-1 text-sm text-[var(--dim)]"
+                className="rounded-md border border-[var(--border)] px-3 py-1 text-sm text-[var(--dim)]"
                 onClick={onResetName}
               >
                 恢復預設名稱
@@ -6339,7 +6339,7 @@ function GroupCard({
             <span className="ml-auto flex gap-1.5">
               <button
                 type="button"
-                className="rounded-full border border-[var(--border)] px-3 py-1 text-sm"
+                className="rounded-md border border-[var(--border)] px-3 py-1 text-sm"
                 aria-expanded={expanded}
                 onClick={() => setExpanded((v) => !v)}
               >
@@ -6348,7 +6348,7 @@ function GroupCard({
               {manual && (
                 <button
                   type="button"
-                  className="rounded-full border border-[var(--border)] px-3 py-1 text-sm"
+                  className="rounded-md border border-[var(--border)] px-3 py-1 text-sm"
                   aria-expanded={adding}
                   onClick={() => {
                     setAdding((v) => !v);
@@ -6360,7 +6360,7 @@ function GroupCard({
               )}
               <button
                 type="button"
-                className="rounded-full border border-[var(--border)] px-3 py-1 text-sm"
+                className="rounded-md border border-[var(--border)] px-3 py-1 text-sm"
                 onClick={onStartEdit}
               >
                 改名
@@ -6369,7 +6369,7 @@ function GroupCard({
                 (confirmDelete ? (
                   <button
                     type="button"
-                    className="rounded-full bg-[var(--accent)] px-3 py-1 text-sm font-medium text-[var(--on-accent)]"
+                    className="rounded-md bg-[var(--accent)] px-3 py-1 text-sm font-medium text-[var(--on-accent)]"
                     onClick={() => {
                       onDelete();
                       setConfirmDelete(false);
@@ -6380,7 +6380,7 @@ function GroupCard({
                 ) : (
                   <button
                     type="button"
-                    className="rounded-full border border-[var(--border)] px-3 py-1 text-sm text-[var(--dim)]"
+                    className="rounded-md border border-[var(--border)] px-3 py-1 text-sm text-[var(--dim)]"
                     onClick={() => setConfirmDelete(true)}
                   >
                     刪除
@@ -6424,7 +6424,7 @@ function GroupCard({
             }}
             placeholder="搜尋成員"
             aria-label={`搜尋 ${group.label} 的成員`}
-            className="w-full rounded-full border border-[var(--border)] bg-white px-4 py-1.5 text-sm outline-none"
+            className="w-full rounded-md border border-[var(--border)] bg-white px-4 py-1.5 text-sm outline-none"
           />
           <div className="mt-1 max-h-[430px] divide-y divide-[var(--border)] overflow-y-auto">
             {shown.map((m) => (
@@ -6456,7 +6456,7 @@ function GroupCard({
           {filtered.length > shown.length && (
             <button
               type="button"
-              className="mt-2 w-full rounded-full border border-[var(--border)] px-3 py-1.5 text-sm"
+              className="mt-2 w-full rounded-md border border-[var(--border)] px-3 py-1.5 text-sm"
               onClick={() => setShowCount((c) => c + 60)}
             >
               顯示更多（還有 {filtered.length - shown.length} 位）
@@ -6472,7 +6472,7 @@ function GroupCard({
             onChange={(e) => setAddQuery(e.target.value)}
             placeholder="搜尋朋友加入"
             aria-label={`搜尋朋友加入 ${group.label}`}
-            className="w-full rounded-full border border-[var(--border)] bg-white px-4 py-1.5 text-sm outline-none"
+            className="w-full rounded-md border border-[var(--border)] bg-white px-4 py-1.5 text-sm outline-none"
           />
           <div className="mt-2 max-h-56 divide-y divide-[var(--border)] overflow-y-auto">
             {addResults.map((f) => {
@@ -6493,14 +6493,14 @@ function GroupCard({
                     <>
                       <button
                         type="button"
-                        className="shrink-0 rounded-full bg-[var(--accent)] px-3 py-1 text-xs font-medium text-[var(--on-accent)]"
+                        className="shrink-0 rounded-md bg-[var(--accent)] px-3 py-1 text-xs font-medium text-[var(--on-accent)]"
                         onClick={() => onSetPrimary(f.name, group.key)}
                       >
                         設為主圈子
                       </button>
                       <button
                         type="button"
-                        className="shrink-0 rounded-full border border-[var(--border)] px-3 py-1 text-xs"
+                        className="shrink-0 rounded-md border border-[var(--border)] px-3 py-1 text-xs"
                         onClick={() => onAddSecondary(f.name, group.key)}
                       >
                         加入附加
@@ -6711,11 +6711,11 @@ function CirclesView({
             }}
             placeholder="新群組名稱"
             aria-label="新群組名稱"
-            className="min-w-0 flex-1 rounded-full border border-[var(--border)] bg-white px-4 py-1.5 text-sm outline-none"
+            className="min-w-0 flex-1 rounded-md border border-[var(--border)] bg-white px-4 py-1.5 text-sm outline-none"
           />
           <button
             type="button"
-            className="shrink-0 rounded-full bg-[var(--accent)] px-4 py-1.5 text-sm font-medium text-[var(--on-accent)]"
+            className="shrink-0 rounded-md bg-[var(--accent)] px-4 py-1.5 text-sm font-medium text-[var(--on-accent)]"
             onClick={create}
           >
             建立群組
@@ -6783,7 +6783,7 @@ function CirclesView({
       {drag && (
         <div
           aria-hidden
-          className="pointer-events-none fixed z-50 flex items-center gap-2 rounded-full border border-[var(--accent)] bg-white py-1 pl-1 pr-3 text-sm shadow-lg"
+          className="pointer-events-none fixed z-50 flex items-center gap-2 rounded-md border border-[var(--accent)] bg-white py-1 pl-1 pr-3 text-sm shadow-lg"
           style={{ left: drag.x + 12, top: drag.y + 14 }}
         >
           <Avatar name={drag.name} size={24} />
@@ -7128,7 +7128,7 @@ function NeglectedView({
                     {info.tags.map((t) => (
                       <span
                         key={t}
-                        className="rounded-full border border-[var(--border)] bg-white px-2.5 py-0.5 text-xs text-[var(--dim)]"
+                        className="rounded-md border border-[var(--border)] bg-white px-2.5 py-0.5 text-xs text-[var(--dim)]"
                       >
                         {t}
                       </span>
@@ -7318,7 +7318,7 @@ function FriendHistoryChart({
       <div className="flex items-center gap-2">
         <h3 className="text-sm font-bold">歷年互動頻率</h3>
         <div
-          className="ml-auto flex rounded-full border border-[var(--border)] bg-white p-0.5"
+          className="ml-auto flex rounded-md border border-[var(--border)] bg-white p-0.5"
           role="group"
           aria-label="長條圖粒度"
         >
@@ -7333,7 +7333,7 @@ function FriendHistoryChart({
               type="button"
               aria-pressed={gran === key}
               aria-label={`長條圖${label}顯示`}
-              className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${
+              className={`rounded-md px-2.5 py-0.5 text-xs font-medium ${
                 gran === key
                   ? "bg-[var(--accent)] text-[var(--on-accent)]"
                   : "text-[var(--dim)]"
@@ -7886,7 +7886,7 @@ function FriendDetail({
                 id="fd-circle"
                 value={membership.primary}
                 onChange={(e) => onSetPrimary(e.target.value)}
-                className="min-w-0 max-w-[240px] flex-1 rounded-full border border-[var(--border)] bg-white px-3 py-1 text-sm hover:border-[var(--dim)]/50"
+                className="min-w-0 max-w-[240px] flex-1 rounded-md border border-[var(--border)] bg-white px-3 py-1 text-sm hover:border-[var(--dim)]/50"
               >
                 <option value={autoKeyValue}>自動分群（{autoLabel}）</option>
                 {circleOptions
@@ -7903,7 +7903,7 @@ function FriendDetail({
               {membership.secondary.map((k) => (
                 <span
                   key={k}
-                  className="flex items-center gap-1 rounded-full bg-[var(--surface)] py-0.5 pl-2.5 pr-1.5 text-xs"
+                  className="flex items-center gap-1 rounded-md bg-[var(--surface)] py-0.5 pl-2.5 pr-1.5 text-xs"
                 >
                   {keyLabel(k)}
                   <button
@@ -7916,7 +7916,7 @@ function FriendDetail({
                   <button
                     type="button"
                     aria-label={`把 ${name} 移出附加圈子 ${keyLabel(k)}`}
-                    className="min-h-6 rounded-full px-1 text-[var(--dim)] hover:text-[var(--accent)]"
+                    className="min-h-6 rounded-md px-1 text-[var(--dim)] hover:text-[var(--accent)]"
                     onClick={() => onRemoveSecondary(k)}
                   >
                     ✕
@@ -7929,7 +7929,7 @@ function FriendDetail({
                 onChange={(e) => {
                   if (e.target.value) onAddSecondary(e.target.value);
                 }}
-                className="min-w-0 max-w-[150px] flex-1 rounded-full border border-[var(--border)] bg-white px-2.5 py-1 text-xs hover:border-[var(--dim)]/50"
+                className="min-w-0 max-w-[150px] flex-1 rounded-md border border-[var(--border)] bg-white px-2.5 py-1 text-xs hover:border-[var(--dim)]/50"
               >
                 <option value="">＋加入…</option>
                 {circleOptions
