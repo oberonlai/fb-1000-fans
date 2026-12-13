@@ -1275,7 +1275,7 @@ export function App() {
   // Friend-network analysis over the WHOLE dataset (not just the selected
   // period, so colors and counts stay stable while the timeline plays):
   // - neighbors: who is linked to whom → a friend's neighbor count is the
-  //   link count (in real mode these links are estimated from
+  //   "共同朋友" count (in real mode these links are estimated from
   //   archive signals — co-commenting and shared group threads — they are
   //   NOT Facebook's official mutual-friend data).
   // - communityOf: 小圈圈 assignment. Demo data carries its authored
@@ -2396,7 +2396,7 @@ export function App() {
 
         {!isEmpty && view === "graph" && mode === "real" && !selectedFriend && (
           <p className="pointer-events-none absolute bottom-3 left-3 z-10 max-w-[70vw] rounded-md border border-[var(--border)] bg-white/85 px-3 py-1 text-[11px] leading-snug text-[var(--dim)] shadow-sm backdrop-blur">
-            圖上的線是一起出現的訊號，用來分小圈圈，不是 Facebook 官方關係。
+            朋友連帶與共同朋友為封存訊號推估（同貼文留言、共同群組對話），非 Facebook 官方數據
           </p>
         )}
 
@@ -4910,6 +4910,7 @@ function GraphCanvas({
         sx: number;
         sy: number;
         sr: number;
+        count: number;
         isSel: boolean;
       }[] = [];
       const badges: ScreenCircle[] = [];
@@ -4920,7 +4921,25 @@ function GraphCanvas({
         const sr = n.r * t.scale;
         const sx = n.x * t.scale + t.tx;
         const sy = n.y * t.scale + t.ty;
+        const count = neighbors.get(n.name)?.size ?? 0;
         const alpha = n.alpha * dimOf(n.name);
+        if (!playing && count > 0 && sr >= 14 && (!isCrowd || n.rank < 200)) {
+          const bx = sx + sr * 0.74;
+          const by = sy - sr * 0.74;
+          badges.push({ x: bx, y: by, r: 12 });
+          ctx.save();
+          ctx.globalAlpha = alpha;
+          ctx.beginPath();
+          ctx.arc(bx, by, 8.5, 0, Math.PI * 2);
+          ctx.fillStyle = communityColor(communityOf.get(n.name) ?? -1);
+          ctx.fill();
+          ctx.fillStyle = AVATAR_TEXT;
+          ctx.font = "700 10px 'Noto Sans TC', system-ui, sans-serif";
+          ctx.textBaseline = "middle";
+          ctx.fillText(count > 99 ? "99+" : String(count), bx, by + 0.5);
+          ctx.restore();
+          ctx.textBaseline = "top";
+        }
         // Additional-circle dots: one small dot per 附加圈子， in that
         // circle's color, along the node's lower edge.
         const secs = secondaryOf.get(n.name);
@@ -4943,7 +4962,7 @@ function GraphCanvas({
           });
         }
         if (isSel || isHov) {
-          labelNodes.push({ name: n.name, sx, sy, sr, isSel });
+          labelNodes.push({ name: n.name, sx, sy, sr, count, isSel });
         }
       }
       if (labelNodes.length > 0) {
@@ -4970,7 +4989,7 @@ function GraphCanvas({
           const plate = drawNamePlate(
             ctx,
             item.name,
-            "",
+            `共同朋友 ${item.count} 位`,
             item.sx,
             item.sy,
             item.sr,
@@ -5503,7 +5522,7 @@ function FriendsView({
   onSelect: (name: string | null) => void;
   renderDetail: (name: string) => ReactNode;
 }) {
-  const [mode, setMode] = useState<"score" | "neglected">("score");
+  const [mode, setMode] = useState<"score" | "mutual" | "neglected">("score");
   const [query, setQuery] = useState("");
   const [neglectFilter, setNeglectFilter] = useState<NeglectFilter>("all");
   return (
@@ -5524,6 +5543,7 @@ function FriendsView({
           {(
             [
               ["score", "親密度排行"],
+              ["mutual", "共同朋友"],
               ["neglected", "重要但被忽略"],
             ] as const
           ).map(([key, label]) => {
@@ -5557,6 +5577,7 @@ function FriendsView({
           {(
             [
               ["peak", "曾經熱絡"],
+              ["mutual", "共同朋友多"],
               ["initiative", "對方主動"],
             ] as [NeglectFilter, string][]
           ).map(([key, label]) => {
@@ -5625,7 +5646,7 @@ function FriendsView({
             selected={selected}
             onSelect={onSelect}
             renderDetail={renderDetail}
-            sortBy="score"
+            sortBy={mode === "mutual" ? "mutual" : "score"}
             query={query}
           />
         )}
@@ -5745,8 +5766,13 @@ function RankView({
                   <span className="min-w-0 flex-1 truncate font-medium">
                     {f.name}
                   </span>
+                  <span className="shrink-0 text-xs tabular-nums text-[var(--dim)]">
+                    共同朋友 {mutualOf(f.name)}
+                  </span>
                   <span className="w-14 shrink-0 text-right font-display text-base font-bold tabular-nums sm:w-16 sm:text-lg">
-                    {Math.round(f.score).toLocaleString()}
+                    {sortBy === "mutual"
+                      ? mutualOf(f.name)
+                      : Math.round(f.score).toLocaleString()}
                   </span>
                   <Chevron open={open} />
                 </button>
@@ -6770,6 +6796,7 @@ function NeglectedView({
         if (r.decline >= 0.7 && r.peak12 > 0) {
           tags.push(`近期剩高峰的 ${Math.max(0, Math.round((1 - r.decline) * 100))}%`);
         }
+        if (r.mutual >= 8) tags.push(`共同朋友 ${r.mutual} 位`);
         if (r.bridgeCommunities >= 3) {
           tags.push(`連結 ${r.bridgeCommunities} 個圈子`);
         }
@@ -6796,7 +6823,7 @@ function NeglectedView({
         </div>
         {helpOpen && (
           <p className="anim-fade mb-2 rounded-lg bg-[var(--surface)] px-3 py-2 text-xs leading-snug text-[var(--dim)]">
-            被忽略指數（0–100）：歷史高峰、互動連帶、橋樑角色、對方主動程度、距最後互動時間與衰退幅度加權的綜合分數。
+            被忽略指數（0–100）：歷史高峰、共同朋友、橋樑角色、對方主動程度、距最後互動時間與衰退幅度加權的綜合分數。
           </p>
         )}
         {shown.length === 0 ? (
@@ -6843,7 +6870,7 @@ function NeglectedView({
                   </span>
                   <span
                     className="flex shrink-0 cursor-help flex-col items-end"
-                    title="被忽略指數（0–100）：歷史高峰、互動連帶、橋樑角色、對方主動程度、距最後互動時間與衰退幅度加權"
+                    title="被忽略指數（0–100）：歷史高峰、共同朋友、橋樑角色、對方主動程度、距最後互動時間與衰退幅度加權"
                     onMouseEnter={() => setHelpOpen(true)}
                     onMouseLeave={() => setHelpOpen(false)}
                     onClick={(e) => {
@@ -7527,6 +7554,8 @@ function FriendDetail({
   profileUrl,
   friendSinceMs,
   maxIdx,
+  edges,
+  mutualCount,
   weights,
   scored,
   rank,
@@ -7541,6 +7570,7 @@ function FriendDetail({
   onSetPrimary,
   onAddSecondary,
   onRemoveSecondary,
+  onSelect,
   onClose,
   variant = "card",
   hideClose = false,
@@ -7573,6 +7603,10 @@ function FriendDetail({
   onClose: () => void;
 }) {
   const [histOpen, setHistOpen] = useState(false);
+  const linked = edges
+    .filter((e) => e.a === name || e.b === name)
+    .map((e) => ({ other: e.a === name ? e.b : e.a, weight: e.weight }))
+    .sort((x, y) => y.weight - x.weight || x.other.localeCompare(y.other, "zh-Hant"));
   const rows: { label: string; value: number; weight: number }[] = [
     { label: "留言", value: scored.comments, weight: weights.comments },
     { label: "訊息（他→我）", value: scored.msgReceived, weight: weights.messages },
@@ -7620,6 +7654,7 @@ function FriendDetail({
                 style={{ backgroundColor: communityColor(community) }}
               />
               {communityLabel}（{communitySize} 人）
+              {" · "}共同朋友 {mutualCount} 位
             </p>
             <div className="mt-1.5 flex items-center gap-2 text-sm">
               <label htmlFor="fd-circle" className="shrink-0 text-[var(--dim)]">
@@ -7738,6 +7773,28 @@ function FriendDetail({
         />
       )}
 
+      {variant !== "tooltip" && linked.length > 0 && (
+        <>
+          <h3 className="mt-5 text-sm font-bold">共同朋友（{linked.length} 位）</h3>
+          <p className="mt-1 text-xs leading-relaxed text-[var(--dim)]">
+            和這位留在同一篇貼文、或出現在同一個群組對話的人，不是 Facebook 官方共同朋友。旁邊的數字是一起出現的次數。
+          </p>
+          <div className="mt-2 flex flex-wrap gap-2">
+            {linked.map((l) => (
+              <button
+                key={l.other}
+                type="button"
+                className="btn-ghost max-w-full py-1 pl-1.5 pr-3 text-sm font-normal"
+                onClick={() => onSelect(l.other)}
+              >
+                <Avatar name={l.other} size={20} />
+                {l.other}
+                <span className="text-xs text-[var(--dim)]">×{l.weight}</span>
+              </button>
+            ))}
+          </div>
+        </>
+      )}
     </div>
   );
 }
